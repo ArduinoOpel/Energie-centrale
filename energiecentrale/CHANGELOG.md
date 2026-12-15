@@ -1,3 +1,11 @@
+# 1.0.3
+
+- De Laadpaal/Astra-pagina bouwt de volledige hoofdweergave en bediening rechtstreeks in de app op. De HA-kaarthelper kan niet meer de hele pagina blokkeren.
+- De bestaande achtergrond, dashboard- en auto-afbeeldingen, meetwaarden, laadpaalschakelaar, maximale laadstroom, klimaatbediening en deurbediening blijven behouden.
+- Kilometerstand en label hebben afzonderlijke regels. Batterij- en brandstofmeters en voertuigstatus worden lokaal getekend; statusupdates veranderen alleen de waarden.
+- De originele HA-kaart wordt indien beschikbaar apart geladen met een tijdlimiet. Anders blijft de knop naar de HA-kaart werken.
+- De vierkolomsindeling schaalt op kleinere schermen; de vaste 3D-lagen en schuifbalkcorrectie van 1.0.1/1.0.2 zijn ongewijzigd.
+
 # 1.0.2
 
 - De breedte van het 3D-overzicht wordt bepaald door CSS, niet telkens uit de actuele schermbreedte minus schuifbalken berekend.

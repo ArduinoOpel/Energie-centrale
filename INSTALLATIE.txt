@@ -1,4 +1,4 @@
-ENERGIECENTRALE 1.0.2 — Home Assistant-app/add-on (Intel NUC / amd64)
+ENERGIECENTRALE 1.0.3 — Home Assistant-app/add-on (Intel NUC / amd64)
 Gebaseerd op Energiecentrale_3D_1.0.14.yaml.
 
 INSTALLATIE
@@ -35,17 +35,17 @@ PRESTATIES
 - Accubediening volgt de bestaande sortering op accunaam; sliders en de vier
   bedrijfsmodi blijven beschikbaar. Waarden worden tegen HA-grenzen gecontroleerd.
 - Weersvoorspelling en P1-dagbaseline gebruiken HA en dezelfde berekening.
-- De originele Laadpaal/Astra-kaarten worden door HA gerenderd wanneer
-  het HA-frontend vanuit Ingress toegankelijk is. Dit omvat de originele
-  afbeelding, achtergrond, kilometerstand, gauges, kaart en bediening.
-  Als het HA-frontend dit niet toestaat, verschijnt een lokale terugvalweergave
-  met bestaande beelden, meetwaarden en bedieningen. Die layout is dan
-  eenvoudiger; de kaart is via HA te openen. De terugval gebruikt geen
-  andere energie- of autoregeling.
+- De Laadpaal/Astra-pagina wordt zelfstandig opgebouwd met dezelfde HA-entiteiten,
+  de bestaande achtergrond en auto-afbeeldingen. De lokale kaarten volgen de
+  oorspronkelijke indeling, met gauges, kilometerstand en bediening.
+- Alleen de originele kaartweergave wordt optioneel via de HA-kaarthelper
+  geladen (met tijdlimieten); bij een fout blijft de HA-kaartlink zichtbaar.
 - Klikbare meetwaarden openen het HA-meer-info-venster indien beschikbaar.
   Anders toont de add-on de betreffende entiteit en numerieke historie.
 
 CONTROLE
+- De Astra-hoofdweergave en bediening zijn gesimuleerd met vastgelopen HA-kaarthelper en achtergrondaanvraag; de pagina blijft zichtbaar en de kaartlink blijft beschikbaar.
+- Laadpaal-, stroomlimiet-, klimaat- en deurcommando’s zijn in de test via een gesimuleerde API gecontroleerd.
 - Layouttest met gesimuleerde wisselende scrollbarbreedtes en desktop-/telefoonvensters.
 - De SVG-uitvoer van 1.0.0 en 1.0.1 is vergeleken met gesimuleerde live metingen en lichtstatussen voor desktop en mobiel: grafisch identiek.
 - De vaste SVG-nodes blijven in de DOM-simulatie behouden bij live updates.
