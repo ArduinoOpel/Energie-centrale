@@ -1,3 +1,10 @@
+# 1.0.5
+
+- Nieuwe 3D-overzichten voor Accubediening en Technische details met klok, weer en live meetwaarden.
+- Drie Marstek-accu’s met afzonderlijke laadstand, energie, vermogen, temperatuur, Modbus-instellingen, vermogensregelaars en modusknoppen.
+- PV, woning en net met meetwaarden per fase. De uitgebreide weergaven zijn uitklapbaar en worden alleen bijgewerkt wanneer geopend.
+- De bestaande accuregeling en de laadpaalpagina blijven behouden.
+
 # 1.0.4
 
 - Laadpaalcentrale als subpagina met de goedgekeurde Astra-illustratie. De auto en kabel zijn vaste onderdelen van het beeld.
