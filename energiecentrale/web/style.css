@@ -6,7 +6,7 @@ html{overflow-y:auto;scrollbar-gutter:stable}
 #energiecentrale{max-width:100%;min-width:0;overflow:hidden}
 
 .ev-scroll{width:100%;overflow-x:auto;touch-action:pan-x pan-y pinch-zoom}
-.ev-stage{position:relative;width:100%;min-width:960px;isolation:isolate;background:#04121d url(./asset_2d7fa7ca1f17aca0.png) center/100% 100% no-repeat;font-family:"Arial Narrow",Arial,sans-serif}
+.ev-stage{position:relative;width:100%;min-width:960px;isolation:isolate;background:#04121d url(./asset_caf3ad4116cf71f1.png) center/100% 100% no-repeat;font-family:"Arial Narrow",Arial,sans-serif}
 .ev-stage:before{content:"";display:block;padding-top:56.2799043%}
 .ev-stage>*{position:absolute;display:flex;align-items:center;justify-content:center;line-height:1;white-space:nowrap;letter-spacing:-.03em;padding:0;margin:0}
 .ev-field{color:#fff;font-weight:700;background:linear-gradient(#071924,#03141e 64%,#061925);text-shadow:0 0 .36em #00d9ff44}
@@ -28,8 +28,6 @@ html{overflow-y:auto;scrollbar-gutter:stable}
 .ev-stage .ev-hit:hover,.ev-stage .ev-hit.active{box-shadow:inset 0 0 1em #49e5ff78}
 .ev-stage .ev-hit:active{background:#1ee0ff44}.ev-stage .ev-hit:disabled{background:#02101b99;opacity:1}
 .ev-stage :focus-visible{outline:2px solid #fff;outline-offset:-3px}
-.ev-door{justify-content:flex-start;align-items:flex-start;padding-top:.28em;background:linear-gradient(#0b222d,#00121e 85%,#002027);letter-spacing:-.035em}
-.ev-shield{background:#051b25;font-size:2em!important}.ev-shield.secure,.ev-led.lit{background:transparent}
 .ev-led{background:linear-gradient(90deg,#c1c6c7,#7a8587,#c1c6c7);border-radius:50%}
 .ev-flow{background:linear-gradient(#44281f,#ad7b5d 22%,#39231c 48%,#100c0c 76%,#6a402b);overflow:hidden}
 .charging .ev-flow{background:transparent}
@@ -37,7 +35,6 @@ html{overflow-y:auto;scrollbar-gutter:stable}
 @keyframes ev-pass{from{transform:translateX(-100%)}to{transform:translateX(560%)}}
 
 .ev-dot{background:#112a37}.ev-dot:before{content:'';background:#89a1ae;width:55%;height:56%;border-radius:50%}.charging .ev-dot{background:transparent}.charging .ev-dot:before{display:none}
-.ev-stage .ev-door{background:linear-gradient(#0b222d,#00121e 85%,#002027)}
 .ev-stage .ev-hit:disabled{opacity:1}
 .ev-stage .ev-slider input:disabled{opacity:.42}
 .room-scroll{width:100%;overflow-x:auto;touch-action:pan-x pan-y pinch-zoom}
@@ -94,3 +91,12 @@ html{overflow-y:auto;scrollbar-gutter:stable}
 .room-title b,.room-top b{min-width:0}
 .room .mode-grid button{min-width:0}
 .room-scroll .room{background-color:#020f19}
+.ev-led.lit{background:transparent}
+.ev-stage .ev-home-logo{border:0;border-radius:0;background:#03111c;box-shadow:none}
+.ev-home-logo img,.room-head button img{object-fit:contain;display:block}
+.ev-stage .ev-door{display:grid;grid-template-columns:3em minmax(0,1fr);gap:.65em;padding:0 .7em;align-items:center;background:linear-gradient(#0b222d,#00121e 85%,#002027);border-radius:.5em}
+.ev-door .door-label{line-height:1.15;white-space:normal;letter-spacing:-.03em}
+.ev-door .lock-mark{width:3em;height:3.1em;display:block;color:#ffce72}
+.ev-door[data-lock=locked] .lock-mark{color:#74ff88}
+.ev-door[data-lock=unlocked] .lock-mark{color:#ff7868}
+.ev-door:not([data-lock=locked]) .shut,.ev-door:not([data-lock=unlocked]) .open,.ev-door:not([data-lock=unknown]) .unknown,.ev-door[data-lock=unknown] .padlock{display:none}

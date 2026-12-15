@@ -106,6 +106,7 @@ function entityCard(parent,cfg){
  }
  return box
 }
+const brandIcon='<img src="./asset_72b2e3f775575b26.svg" alt="" width="100%" height="100%">';
 const rooms={};let detailControlsStart=Infinity;
 function buildRoom(id,isBattery){
  const host=$(id),scroll=el('div','room-scroll'),stage=el('div','room '+(isBattery?'storage':'meters'));
@@ -117,7 +118,7 @@ function buildRoom(id,isBattery){
  const div=(p,c)=>{const a=el('div',c);p.append(a);return a};
  const header=div(stage,'room-head');
  const logo=btn(header,'',()=>switchPage('energiecentrale'));logo.title='Energiecentrale';logo.setAttribute('aria-label',logo.title);
- logo.innerHTML='<svg viewBox="0 0 64 64" width="100%" height="100%" fill="none" stroke="#38e4ff" stroke-width="3" stroke-linejoin="round"><path d="M3 30 32 5 61 30M10 24V57H54V24"/><path d="M34 19 22 36H31L29 49 43 31H34Z" fill="#22cffc"/></svg>';
+ logo.innerHTML=brandIcon;
  text(header,'h1',isBattery?'ACCUBEDIENING':'TECHNISCHE DETAILS');
  const status=text(header,'strong','Verbinden…','room-status');
  const weather=div(header,'room-weather');
@@ -219,6 +220,8 @@ function buildCar(){
  const place=(node,x,y,w,h,size=20)=>{
   Object.assign(node.style,{left:x/1672*100+'%',top:y/941*100+'%',width:w/1672*100+'%',height:h/941*100+'%',fontSize:size/16+'em'});return node
  };
+ const homeLogo=place(btn(stage,'',()=>switchPage('energiecentrale')),36,3,95,65);
+ homeLogo.classList.add('ev-home-logo');homeLogo.setAttribute('aria-label','Energiecentrale');homeLogo.innerHTML=brandIcon;
  const layer=(cls,...args)=>{const a=el('div','ev-field '+cls);stage.append(a);return place(a,...args)};
  const field=(id,cls,...pos)=>{
   const a=layer(cls,...pos);
@@ -243,8 +246,10 @@ function buildCar(){
  const phases=[155,206,257].map(y=>layer('ev-phase',1379,y+6,178,34,26));
  const led=layer('ev-led',1114,307,17,45);layer('ev-dot',1014,136,29,28);
  for(const x of [379,989])layer('ev-flow',x,626,307,21);
- const doors=car('deuren','binary_sensor'),doorText=field(doors,'ev-door',1323,712,271,65,21);
- const shield=layer('ev-shield',1251,710,72,72);
+ const doors=car('deuren','binary_sensor'),doorPanel=field(doors,'ev-door',1260,708,347,71,21);
+ const shield=el('span','lock-mark');doorPanel.append(shield);
+ shield.innerHTML='<svg viewBox="0 0 64 68" width="100%" height="100%" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M32 5Q44 12 57 14V31Q57 54 32 63Q7 54 7 31V14Q19 12 32 5Z"/><g class="padlock"><path class="shut" d="M25 31V26a7 7 0 0 1 14 0v5"/><path class="open" d="M25 31V24a7 7 0 0 1 14 0"/><rect x="21" y="31" width="22" height="16" rx="2" fill="currentColor" stroke="none"/><path d="M32 37v4" stroke="#05202a" stroke-width="3"/></g><path class="unknown" d="M25 26a7 7 0 1 1 10 6q-3 2-3 6m0 7v1"/></svg>';
+ const doorText=text(doorPanel,'span','Deurstatus onbekend','door-label');
  const amp=field(current,'ev-amp cyan',1464,336,108,46,29);
  const sliderBox=layer('ev-slider',1289,382,290,39);
  const slider=el('input');slider.type='range';slider.setAttribute('aria-label','Maximale laadstroom in ampère');sliderBox.append(slider);
@@ -303,7 +308,7 @@ function buildCar(){
   setText(badge,!online?'Geen verbinding':charging?'Auto aan het laden':w===null&&state[sw]?.state!=='off'?'Vermogen onbekend':state[sw]?.state==='off'?'Laadpaal uit':state[sw]?.state==='on'?'Laadpaal aan':'Status onbekend');
   const lock=state[doors]?.state;
   setText(doorText,lock==='off'?'Deuren vergrendeld':lock==='on'?'Deuren ontgrendeld':'Deurstatus onbekend');
-  shield.classList.toggle('secure',lock==='off');setText(shield,lock==='off'?'':lock==='on'?'🔓':'?');
+  doorPanel.dataset.lock=lock==='off'?'locked':lock==='on'?'unlocked':'unknown';
   start.classList.toggle('active',state[car('voorconditioneren','binary_sensor')]?.state==='on');
   const a=state[current]?.attributes||{},lo=Number(a.min),hi=Number(a.max),step=Number(a.step),v=num(current);
   const ok=online&&[lo,hi,step,v].every(Number.isFinite)&&hi>lo&&step>0&&v>=lo&&v<=hi;

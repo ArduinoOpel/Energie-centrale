@@ -109,5 +109,5 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as e:LOG.warning('HA-bediening mislukt: %s',type(e).__name__);self.send(502,{'error':'Bediening niet bevestigd'})
 if __name__=='__main__':
     logging.basicConfig(level=logging.INFO,format='%(asctime)s %(levelname)s %(message)s')
-    LOG.info('Energiecentrale 1.0.5 - Ingress op 8099')
+    LOG.info('Energiecentrale 1.0.6 - Ingress op 8099')
     ThreadingHTTPServer(('0.0.0.0',8099),Handler).serve_forever()

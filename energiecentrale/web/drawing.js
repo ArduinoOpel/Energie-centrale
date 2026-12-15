@@ -368,16 +368,12 @@ const outside=num('sensor.daikin_altherma_4_buitentemperatuur')??forecastCelsius
 const header=`<defs>
   <linearGradient id="headerBackground" x2="0" y2="1"><stop stop-color="#08131c"/><stop offset="1" stop-color="#0b1c29"/></linearGradient>
   <linearGradient id="headerStatus" x2="0" y2="1"><stop stop-color="${accent}" stop-opacity=".36"/><stop offset=".5" stop-color="#112c29" stop-opacity=".96"/><stop offset="1" stop-color="${accent}" stop-opacity=".23"/></linearGradient>
-  <linearGradient id="headerHouse" x2="0" y2="1"><stop stop-color="#8cedff"/><stop offset="1" stop-color="#189ce3"/></linearGradient>
+
   <linearGradient id="headerEdge"><stop stop-color="#1b5979" stop-opacity=".18"/><stop offset=".5" stop-color="#2aaef4" stop-opacity=".8"/><stop offset="1" stop-color="#1b5979" stop-opacity=".18"/></linearGradient>
 </defs>
 <rect width="1672" height="82" fill="url(#headerBackground)"/>
 <path d="M0 81H1672" stroke="url(#headerEdge)" stroke-width="2"/>
-<g transform="translate(49 13)" fill="url(#headerHouse)">
-  <path d="M-19 24L12 0L42 24V52Q42 55 38 55H-15Q-19 55-19 52Z" filter="url(#pipeGlow)" opacity=".65"/>
-  <path d="M-19 24L12 0L42 24V52Q42 55 38 55H-15Q-19 55-19 52Z"/>
-  <g stroke="#154d74" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M12 49V18M12 39L-1 29V25M12 45L25 33V28"/><circle cx="12" cy="17" r="2.7" fill="#154d74"/><circle cx="-1" cy="24" r="2.4" fill="#154d74"/><circle cx="25" cy="27" r="2.4" fill="#154d74"/></g>
-</g>
+<image href="./asset_72b2e3f775575b26.svg" x="24" y="5" width="73" height="71"/>
 <path d="M130 14V68M1110 14V68M1400 14V68" stroke="#628094" stroke-width="1.3" opacity=".8"/>
 ${t(157,57,'ENERGIECENTRALE',42,'#eaf5ff',700,'start')}
 <rect x="743" y="20" width="337" height="43" rx="22" fill="url(#headerStatus)" stroke="${accent}" stroke-opacity=".72"/>
@@ -606,7 +602,7 @@ return `<g id="ec-portrait-body" data-ec-slot="">${fixed('portrait-background',(
 <rect width="480" height="1400" fill="#06131f"/>
 <rect width="480" height="103" rx="9" fill="#0b202f" stroke="#33596d"/>`)}
 <g id="ec-slot-portrait-header" data-ec-slot="">
-${luminousIcon('house',12,13,cyan,23)}${t(42,33,'ENERGIECENTRALE',23,white,700,'start')}${t(468,34,digitalClock,29,'#ffd69b',700,'end')}
+<image href="./asset_72b2e3f775575b26.svg" x="9" y="9" width="29" height="29"/>${t(42,33,'ENERGIECENTRALE',23,white,700,'start')}${t(468,34,digitalClock,29,'#ffd69b',700,'end')}
 <rect x="12" y="49" width="220" height="34" rx="17" fill="#10362d" stroke="${accent}"/><circle cx="27" cy="66" r="4" fill="${accent}"/>${t(125,71,headerStatusText,14,'#def7e9',550)}
 ${t(246,57,'Buiten',11,'#c9e0f0',500,'start')}${t(246,80,fmt(outside,1)+' °C',19,white,700,'start')}${mobileWeather}${t(365,57,'Morgen max.',11,'#c9e0f0',500,'start')}${t(365,80,fmt(weatherTomorrowHigh,1)+' °C',18,'#ffd7a1',700,'start')}
 </g>${slot('portrait-sources',mSource)}${slot('portrait-bus',mBus)}${slot('portrait-equipment',mEquipment)}${slot('portrait-batteries',mBatteries)}${slot('portrait-phases',mPhases)}${slot('portrait-kpis',mKpis)}${slot('portrait-nav',mNav)}</g>`;

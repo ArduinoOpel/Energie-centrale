@@ -1,3 +1,9 @@
+# 1.0.6
+
+- De Astra heeft de laadstekker bij het achterlicht. De kabel is onderdeel van de vaste illustratie.
+- Het schild en de tekst voor de deurstatus hebben elk een eigen kolom. Groen betekent vergrendeld, rood ontgrendeld en een vraagteken een onbekende status.
+- De vier pagina’s gebruiken hetzelfde blauwe huislogo, ook op het mobiele overzicht.
+
 # 1.0.5
 
 - Nieuwe 3D-overzichten voor Accubediening en Technische details met klok, weer en live meetwaarden.
