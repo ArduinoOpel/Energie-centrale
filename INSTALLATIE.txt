@@ -1,0 +1,54 @@
+ENERGIECENTRALE 1.0.0 — Home Assistant-app/add-on (Intel NUC / amd64)
+Gebaseerd op Energiecentrale_3D_1.0.14.yaml.
+
+INSTALLATIE
+1. Pak de ZIP uit en kopieer de map energiecentrale naar de lokale
+   Home Assistant-appmap, bijvoorbeeld via de Samba-share addons.
+   Het pad is /addons/energiecentrale/config.yaml.
+2. Open Instellingen > Apps > App-winkel, herlaad de winkel.
+3. Installeer Energiecentrale onder de lokale apps. Start de app, zet
+   Start bij opstarten en Toon in zijbalk aan.
+4. Open de Energiecentrale in de zijbalk. Controleer de 4 pagina's:
+   Energiecentrale, Accubediening, Laadpaal, Technische details.
+5. Laat het oorspronkelijke YAML-dashboard voorlopig staan als terugval.
+   De meegeleverde YAML is een bronkopie, geen vereiste voor de app.
+6. Laat Energie_balans, Enphase, Modbus, MQTT en PSA/ABL-integraties draaien.
+   Deze app regelt niets zelf; hij gebruikt uitsluitend de bestaande
+   HA-entiteiten, de energie_balans.accu_bedrijf-service en bekende
+   laadpaal-/Astra-/nummerbedieningen.
+
+PRESTATIES
+- Originele 3D-SVG, afbeeldingen, kleuren, tekst, licht en stroming.
+- Identieke SVG/HTML-elementen blijven staan bij de live verversing.
+- Alleen veranderde DOM-eigenschappen worden aangepast. Ongewijzigde
+  SMIL-animaties lopen door in plaats van telkens te worden vervangen.
+- Afbeeldingen als lokale assets in plaats van grote base64-strings.
+- Eén live statusopvraag per seconde, gedeeld tussen geopende browsers.
+- Verborgen pagina's worden niet opnieuw getekend; SVG-animaties worden gepauzeerd.
+- Geen aparte kwaliteitsmodus of verlaging van resolutie.
+- De actuele batterijmodus, statussen en regelaars blijven bij HA/Energie_balans.
+- Accubediening volgt de bestaande sortering op accunaam; sliders en de vier
+  bedrijfsmodi blijven beschikbaar. Waarden worden tegen HA-grenzen gecontroleerd.
+- Weersvoorspelling en P1-dagbaseline gebruiken HA en dezelfde berekening.
+- De originele Laadpaal/Astra-kaarten worden door HA gerenderd wanneer
+  het HA-frontend vanuit Ingress toegankelijk is. Dit omvat de originele
+  afbeelding, achtergrond, kilometerstand, gauges, kaart en bediening.
+  Als het HA-frontend dit niet toestaat, verschijnt een lokale terugvalweergave
+  met bestaande beelden, meetwaarden en bedieningen. Die layout is dan
+  eenvoudiger; de kaart is via HA te openen. De terugval gebruikt geen
+  andere energie- of autoregeling.
+- Klikbare meetwaarden openen het HA-meer-info-venster indien beschikbaar.
+  Anders toont de add-on de betreffende entiteit en numerieke historie.
+
+CONTROLE
+- Javascript- en Python-syntaxis gecontroleerd.
+- Originele templates getest met ontbrekende en gesimuleerde sensorwaarden,
+  desktop- en telefoonformaten.
+- DOM-patcher getest op behoud van node-identiteit, afbeelding, lopende
+  animatie en correcte vervanging bij gewijzigde richting.
+- HTTP-routes, ingangscontrole en energie_balans/nummer/laadpaal/autobediening
+  met gesimuleerde HA API getest.
+- In deze ontwikkelomgeving ontbreekt een werkende browserbinary; geen
+  visuele browsercontrole op de echte HA- of Android-installatie.
+- Meet in de praktijk het effect op het woonkamerscherm, met dezelfde
+  grafische kwaliteit. Er is geen gemeten snelheidswinst geclaimd.
