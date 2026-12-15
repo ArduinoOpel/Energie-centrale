@@ -1,6 +1,9 @@
- :host {display:block!important;width:100%!important;min-width:0!important;max-width:none!important;align-self:stretch!important;justify-self:stretch!important;flex:1 1 auto!important;}
-ha-card {display:block!important;width:100%!important;min-width:0!important;max-width:none!important;box-sizing:border-box!important;overflow:visible!important;}
-#container {display:grid!important;grid-template-areas:"dashboard"!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto!important;width:100%!important;min-width:0!important;max-width:none!important;justify-items:stretch!important;}
-#dashboard {display:block!important;width:100%!important;min-width:0!important;max-width:none!important;justify-self:stretch!important;overflow:visible!important;}
-.ec3d-responsive {display:block;max-width:none;box-sizing:border-box;overflow:hidden;}
-.ec3d-responsive svg.ec-screen {display:block;width:100%;height:auto;max-width:none;min-width:0;}
+ :host {display:block!important;width:100%!important;min-width:0!important;max-width:100%!important;align-self:stretch!important;justify-self:stretch!important;flex:1 1 auto!important;}
+ha-card {display:block!important;width:100%!important;min-width:0!important;max-width:100%!important;box-sizing:border-box!important;overflow:visible!important;}
+#container {display:grid!important;grid-template-areas:"dashboard"!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto!important;width:100%!important;min-width:0!important;max-width:100%!important;justify-items:stretch!important;}
+#dashboard {display:block!important;width:100%!important;min-width:0!important;max-width:100%!important;justify-self:stretch!important;overflow:visible!important;}
+.ec3d-responsive {display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;overflow:hidden;}
+.ec3d-responsive svg.ec-screen {display:block;width:100%;height:auto;max-width:100%;min-width:0;}
+
+/* Keep artwork inside the dashboard; its intrinsic SVG bounds never determine page width. */
+#dashboard,.canvas {max-width:100%!important;min-width:0!important;}

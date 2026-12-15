@@ -552,15 +552,12 @@ const body=()=>`
  ${luminousIcon('gear',1018,887,'#c7e9fd',26)}${t(1060,906,'Technische details',20,white,500,'start')}${hit(989,876,296,49,'nav','technische-details')}
  ${hitSvg(false)}
 </g>`;
-// Use the panel's real available viewport width, not the intrinsic SVG minimum.
-// The next 1-second update recomputes when a sidebar opens or the phone rotates.
-const vw=typeof document!=='undefined'?(document.documentElement.clientWidth||window.innerWidth):1672;
-const vh=typeof window!=='undefined'?window.innerHeight:941;
-const rect=typeof this.getBoundingClientRect==='function'?this.getBoundingClientRect():null;
-const left=rect&&Number.isFinite(rect.left)&&rect.left>=0&&rect.left<vw*.65?rect.left:0;
-const available=Math.max(280,Math.floor(vw-left));
-const portrait=available<800 && (vh>available||available<560);
-const deskWidth=available;
+// Use the iframe viewport INCLUDING any scrollbar only to choose the layout.
+// The SVG size itself is CSS-driven, so a scrollbar cannot trigger a new pixel
+// width or a width/height feedback loop on each live update.
+const viewportWidth=typeof window!=='undefined'&&Number.isFinite(window.innerWidth)?window.innerWidth:1672;
+const viewportHeight=typeof window!=='undefined'&&Number.isFinite(window.innerHeight)?window.innerHeight:941;
+const portrait=viewportWidth<800&&(viewportHeight>viewportWidth||viewportWidth<560);
 const svgDefs=()=>` <defs><filter id="pipeGlow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="3" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
  <filter id="ecFlowGlow" x="-75%" y="-75%" width="250%" height="250%"><feGaussianBlur stdDeviation="2.2"/></filter>
  <filter id="ecIconGlow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="2.2"/></filter>
@@ -616,9 +613,10 @@ ${t(246,57,'Buiten',11,'#c9e0f0',500,'start')}${t(246,80,fmt(outside,1)+' °C',1
 };
 const screen=portrait?renderMobile():body()+slot('landscape-header',header)+slot('landscape-header-hits',hitSvg(true));
 const viewBox=portrait?'0 0 480 1400':'0 0 1672 961';
-// Explicit pixels based on available panel width remove the intrinsic 1050px shrink-to-fit.
-// No minimum SVG width: in landscape the original artwork scales in both directions.
-return `<div class="ec3d-responsive" style="width:${deskWidth}px;touch-action:pan-x pan-y pinch-zoom"><svg class="ec-screen" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="${viewBox}" width="${deskWidth}" style="display:block;width:100%;height:auto;min-width:0;font-family:Arial,sans-serif;background:#06131f">${fixed('shared-svg-definitions',svgDefs)}${screen}</svg></div>`;
+// Fixed intrinsic dimensions define the aspect ratio; CSS fits the artwork
+// inside its containing block without recalculating it from live state.
+const intrinsicWidth=portrait?480:1672,intrinsicHeight=portrait?1400:961;
+return `<div class="ec3d-responsive" style="width:100%;touch-action:pan-x pan-y pinch-zoom"><svg class="ec-screen" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="${viewBox}" width="${intrinsicWidth}" height="${intrinsicHeight}" style="display:block;width:100%;height:auto;max-width:100%;min-width:0;font-family:Arial,sans-serif;background:#06131f">${fixed('shared-svg-definitions',svgDefs)}${screen}</svg></div>`;
 
 
 }
