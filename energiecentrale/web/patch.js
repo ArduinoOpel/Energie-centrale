@@ -29,8 +29,22 @@ function sameAnimation(a,b){
 }
 // An animation added inside an SVG already ticking for minutes must start
 // relative to the SVG's current timeline, not at time zero.
-function fresh(node,parent,replaces=null){
+function hydrateFixed(node,layers){
+  if(node.nodeType!==1||!layers)return;
+  const selector='[data-ec-static]';
+  const fixed=[...(node.hasAttribute('data-ec-static')?[node]:[]),...node.querySelectorAll(selector)];
+  for(const g of fixed){
+    const id=g.getAttribute('data-ec-static');
+    const markup=layers.get(id);
+    if(typeof markup!=='string')throw Error('Missing fixed SVG layer: '+id);
+    // Populate in the SVG namespace on the detached clone, before it is shown.
+    g.innerHTML=markup;
+    g.setAttribute('data-ec-static-ready','1');
+  }
+}
+function fresh(node,parent,replaces=null,layers=null){
   const n=node.cloneNode(true),existingSvg=parent.nodeType===1?(parent.localName==='svg'?parent:parent.closest('svg')):null;
+  hydrateFixed(n,layers);
   if(existingSvg&&n.nodeType===1){
     const t=existingSvg.getCurrentTime?.();
     if(Number.isFinite(t)&&t>0.1){
@@ -43,27 +57,29 @@ function fresh(node,parent,replaces=null){
   }
   if(replaces)replaces.replaceWith(n);else parent.append(n);
 }
-function patchNode(a,b){
-  if(!compatible(a,b)){fresh(b,a.parentNode,a);return}
+function patchNode(a,b,layers){
+  if(!compatible(a,b)){fresh(b,a.parentNode,a,layers);return}
+  // Immutable background, image references, and fittings are never diffed.
+  if(layers&&a.nodeType===1&&a.getAttribute('data-ec-static-ready')==='1'&&a.hasAttribute('data-ec-static')&&a.getAttribute('data-ec-static')===b.getAttribute('data-ec-static'))return;
   if(a.isEqualNode(b))return;
   if(a.nodeType===3||a.nodeType===8){if(a.nodeValue!==b.nodeValue)a.nodeValue=b.nodeValue;return}
   if(a.nodeType!==1)return;
   if(animationTags.has(a.localName)){
     // Changing only phase offsets on each refresh resets SMIL animations.
     // Keep existing timing when motion, duration and direction are unchanged.
-    if(!sameAnimation(a,b))fresh(b,a.parentNode,a);
+    if(!sameAnimation(a,b))fresh(b,a.parentNode,a,layers);
     return;
   }
   const rotorA=continuousRotor(a),rotorB=continuousRotor(b);
   syncAttributes(a,b,!!rotorA&&rotorA===rotorB);
-  patchChildren(a,b);
+  patchChildren(a,b,layers);
 }
-function patchChildren(a,b){
+function patchChildren(a,b,layers){
   const desired=Array.from(b.childNodes);
   for(let i=0;i<desired.length;i++){
     const current=a.childNodes[i],next=desired[i];
-    if(!current){fresh(next,a);continue}
-    patchNode(current,next);
+    if(!current){fresh(next,a,null,layers);continue}
+    patchNode(current,next,layers);
   }
   while(a.childNodes.length>desired.length)a.lastChild.remove();
 }
@@ -71,7 +87,7 @@ export function patchMarkup(root,markup){
   if(root.__lastMarkup===markup)return;
   // Parsing off-screen does not create rendered layers. The visible SVG stays in place.
   const template=document.createElement('template');template.innerHTML=markup;
-  patchChildren(root,template.content);root.__lastMarkup=markup;
+  patchChildren(root,template.content,root.__energyStaticLayers);root.__lastMarkup=markup;
 }
 export function suspendAnimations(root,suspended){
   for(const svg of root.querySelectorAll('svg')){

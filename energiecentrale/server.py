@@ -74,9 +74,9 @@ def service(domain,action,params):
 class Handler(BaseHTTPRequestHandler):
     def log_message(self,*args):pass
     def allowed(self):return self.client_address[0]=='172.30.32.2'
-    def send(self,status,data,mime='application/json'):
+    def send(self,status,data,mime='application/json',cache='no-store'):
         if not isinstance(data,bytes):data=json.dumps(data,ensure_ascii=False).encode()
-        self.send_response(status);self.send_header('Content-Type',mime);self.send_header('Content-Length',str(len(data)));self.send_header('Cache-Control','no-store');self.send_header('X-Content-Type-Options','nosniff')
+        self.send_response(status);self.send_header('Content-Type',mime);self.send_header('Content-Length',str(len(data)));self.send_header('Cache-Control',cache);self.send_header('X-Content-Type-Options','nosniff')
         self.send_header('Content-Security-Policy',"default-src 'self';script-src 'self';style-src 'self' 'unsafe-inline';img-src 'self' data: blob: https://*.tile.openstreetmap.org https://*.basemaps.cartocdn.com;connect-src 'self';object-src 'none';base-uri 'self';form-action 'none'")
         self.end_headers()
         try:self.wfile.write(data)
@@ -92,7 +92,9 @@ class Handler(BaseHTTPRequestHandler):
             if not (p in ('index.html','app.js','drawing.js','patch.js','style.css','config.json','overview.css','battery.css','batteryDetails.css','technical.css','technicalHeader.css') or re.fullmatch(r'asset_[a-f0-9]{16}\.(png|svg|webp)',p)):return self.send(404,{'error':'Niet gevonden'})
             f=WEB/p
             if not f.is_file():return self.send(404,{'error':'Niet gevonden'})
-            return self.send(200,f.read_bytes(),mimetypes.guess_type(p)[0] or 'application/octet-stream')
+            # Only content-addressed image assets may be cached; live values and code never are.
+            cache='private, max-age=31536000, immutable' if re.fullmatch(r'asset_[a-f0-9]{16}\.(png|svg|webp)',p) else 'no-store'
+            return self.send(200,f.read_bytes(),mimetypes.guess_type(p)[0] or 'application/octet-stream',cache)
         except ValueError as e:self.send(400,{'error':str(e)})
         except Exception as e:
             LOG.warning('HA-aanvraag mislukt: %s',type(e).__name__);self.send(502,{'error':'Home Assistant tijdelijk niet bereikbaar'})
@@ -107,5 +109,5 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as e:LOG.warning('HA-bediening mislukt: %s',type(e).__name__);self.send(502,{'error':'Bediening niet bevestigd'})
 if __name__=='__main__':
     logging.basicConfig(level=logging.INFO,format='%(asctime)s %(levelname)s %(message)s')
-    LOG.info('Energiecentrale 1.0.0 - Ingress op 8099')
+    LOG.info('Energiecentrale 1.0.1 - Ingress op 8099')
     ThreadingHTTPServer(('0.0.0.0',8099),Handler).serve_forever()

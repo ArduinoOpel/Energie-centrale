@@ -1,4 +1,4 @@
-ENERGIECENTRALE 1.0.0 — Home Assistant-app/add-on (Intel NUC / amd64)
+ENERGIECENTRALE 1.0.1 — Home Assistant-app/add-on (Intel NUC / amd64)
 Gebaseerd op Energiecentrale_3D_1.0.14.yaml.
 
 INSTALLATIE
@@ -18,6 +18,9 @@ INSTALLATIE
    laadpaal-/Astra-/nummerbedieningen.
 
 PRESTATIES
+- De vaste 3D-achtergrond, leidingen en koppelingen worden niet elke seconde opnieuw opgebouwd of doorzocht.
+- Vaste afbeeldingsbestanden worden door de browser gecachet.
+- Bij een wisseling tussen mobiel en desktop wordt de bijbehorende indeling opgebouwd.
 - Originele 3D-SVG, afbeeldingen, kleuren, tekst, licht en stroming.
 - Identieke SVG/HTML-elementen blijven staan bij de live verversing.
 - Alleen veranderde DOM-eigenschappen worden aangepast. Ongewijzigde
@@ -41,6 +44,8 @@ PRESTATIES
   Anders toont de add-on de betreffende entiteit en numerieke historie.
 
 CONTROLE
+- De SVG-uitvoer van 1.0.0 en 1.0.1 is vergeleken met gesimuleerde live metingen en lichtstatussen voor desktop en mobiel: grafisch identiek.
+- De vaste SVG-nodes blijven in de DOM-simulatie behouden bij live updates.
 - Javascript- en Python-syntaxis gecontroleerd.
 - Originele templates getest met ontbrekende en gesimuleerde sensorwaarden,
   desktop- en telefoonformaten.

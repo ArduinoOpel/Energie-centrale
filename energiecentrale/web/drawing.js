@@ -397,6 +397,14 @@ ${t(1537,64,digitalClock,64,'#ffd69b',700)}`;
 
 
 const bg="./asset_8d54a2ca8118e917.webp";
+// Fixed artwork is materialized by patchMarkup only once per layout.
+// Every later tick contains tiny, stable placeholders, not the artwork.
+const fixedLayers=this.__energyStaticLayers??=new Map();
+const fixed=(id,build)=>{
+ if(!fixedLayers.has(id))fixedLayers.set(id,build());
+ return `<g id="ec-fixed-${id}" data-ec-static="${id}"></g>`;
+};
+const slot=(id,markup)=>`<g id="ec-slot-${id}" data-ec-slot="">${markup}</g>`;
 
 const compressorRaw=states['binary_sensor.daikin_altherma_4_compressor']?.state;
 const pumpRunning=states['binary_sensor.daikin_altherma_4_circulatiepomp']?.state==='on';
@@ -442,7 +450,7 @@ const fanOverlay=fanRunning?`<defs>
   </g></g>`:'';
 
 
-const solarRelocation=`<defs>
+const solarRelocation=()=>`<defs>
  <linearGradient id="ecSolarPatchFeather" gradientUnits="userSpaceOnUse" x1="277" x2="348" y1="0" y2="0"><stop stop-color="white" stop-opacity="0"/><stop offset=".23" stop-color="white"/><stop offset=".77" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient>
  <mask id="ecSolarOldUpper" maskUnits="userSpaceOnUse" x="277" y="282" width="71" height="77"><rect x="277" y="282" width="71" height="77" fill="url(#ecSolarPatchFeather)"/></mask>
  <clipPath id="ecSolarOldTopPipe"><path d="M289 349H335V375H289Z"/></clipPath>
@@ -453,7 +461,7 @@ const solarRelocation=`<defs>
  <g clip-path="url(#ecSolarNewFitting)"><use href="#ecMobileArtwork" xlink:href="#ecMobileArtwork" transform="translate(-875 0)"/></g>`;
 
 
-const compactAcBase=`<defs>
+const compactAcBase=()=>`<defs>
  <linearGradient id="ecAcLeftBlend" gradientUnits="userSpaceOnUse" x1="684" x2="841" y1="0" y2="0"><stop stop-color="white" stop-opacity="0"/><stop offset=".08" stop-color="white"/><stop offset="1" stop-color="white"/></linearGradient>
  <linearGradient id="ecAcRightBlend" gradientUnits="userSpaceOnUse" x1="825" x2="984" y1="0" y2="0"><stop stop-color="white"/><stop offset=".93" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient>
  <mask id="ecAcLeftMask" maskUnits="userSpaceOnUse" x="684" y="346" width="157" height="51"><rect x="684" y="346" width="157" height="51" fill="url(#ecAcLeftBlend)"/></mask>
@@ -462,7 +470,7 @@ const compactAcBase=`<defs>
  <linearGradient id="ecAcRim" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#f0ddc4"/><stop offset=".24" stop-color="#78909a"/><stop offset=".66" stop-color="#3b535d"/><stop offset="1" stop-color="#cf9565"/></linearGradient>
  </defs><g mask="url(#ecAcLeftMask)"><use href="#ecMobileArtwork" xlink:href="#ecMobileArtwork" transform="translate(220 0)"/></g>
  <g mask="url(#ecAcRightMask)"><use href="#ecMobileArtwork" xlink:href="#ecMobileArtwork" transform="translate(-225 0)"/></g>`;
-const compactAcPlate=`<rect x="752" y="351.5" width="156" height="35" rx="14" fill="#06131c" stroke="#172531" stroke-width="3"/><rect x="753" y="352.5" width="154" height="33" rx="13" fill="url(#ecAcGlass)" stroke="url(#ecAcRim)" stroke-width="2"/>${luminousIcon('bolt',761,359,'#ffb75a',18)}${t(785,374,'AC VERDEELNET',14.3,white,700,'start')}`;
+const compactAcPlate=()=>`<rect x="752" y="351.5" width="156" height="35" rx="14" fill="#06131c" stroke="#172531" stroke-width="3"/><rect x="753" y="352.5" width="154" height="33" rx="13" fill="url(#ecAcGlass)" stroke="url(#ecAcRim)" stroke-width="2"/>${luminousIcon('bolt',761,359,'#ffb75a',18)}${t(785,374,'AC VERDEELNET',14.3,white,700,'start')}`;
 
 
 // Dashboard only reads the real lamps. It does not switch them or alter their automations.
@@ -490,7 +498,7 @@ const houseLights=(livingLightOn&&outdoorLightOn&&bathroomLightOn)?'':`<g transf
  </g>`;
 
 
-const fittingDefs=`<defs>
+const fittingDefs=()=>`<defs>
  <clipPath id="ecWpTeeClip"><path d="M60 2H86V34L90 40H106V49H114V91H106V95H60Z"/></clipPath>
  <g id="ecWpTeeAsset" clip-path="url(#ecWpTeeClip)"><image href="./asset_550743642f8c5ce3.png" x="0" y="0" width="114" height="111"/></g>
  <image id="ecWpElbowAsset" href="./asset_ad6694dc53a799ef.png" x="0" y="0" width="120" height="125"/>
@@ -502,15 +510,15 @@ const busTee=(x,up)=>`<g transform="translate(${x} 369) scale(1 ${up?1:-1})">
  </g>`;
 // Restore the plain bus behind each symmetrical fitting: no asymmetrical older socket remains.
 const teeCenters=[302,421,650,830,1006,1247,1328,1483];
-const teeUnderlay=teeCenters.map(x=>{
+const teeUnderlay=()=>teeCenters.map(x=>{
  const id='ecTeeUnder'+x;
  return `<defs><clipPath id="${id}"><rect x="${x-29}" y="352" width="58" height="33"/></clipPath></defs><g clip-path="url(#${id})"><use href="#ecMobileArtwork" xlink:href="#ecMobileArtwork" transform="translate(${x-540} 0)"/></g>`;
 }).join('');
 const busElbow=(x,mirror)=>`<g transform="translate(${x} 369) scale(${mirror?-1:1} 1)"><g transform="translate(-15.42 -15.42) scale(.617)"><use href="#ecWpElbowAsset" xlink:href="#ecWpElbowAsset"/></g></g>`;
-const ecFittings=fittingDefs+[302,650,1006,1247,1483].map(x=>busTee(x,false)).join('')+[421,830,1328].map(x=>busTee(x,true)).join('')+busElbow(69,false)+busElbow(1602,true);
+const ecFittings=()=>fittingDefs()+[302,650,1006,1247,1483].map(x=>busTee(x,false)).join('')+[421,830,1328].map(x=>busTee(x,true)).join('')+busElbow(69,false)+busElbow(1602,true);
 
 
-const gridRelocation=`<defs>
+const gridRelocation=()=>`<defs>
  <linearGradient id="ecGridOldFeather" gradientUnits="userSpaceOnUse" x1="1274" y1="0" x2="1318" y2="0"><stop stop-color="white" stop-opacity="0"/><stop offset=".18" stop-color="white"/><stop offset=".82" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient>
  <mask id="ecGridOldMask" maskUnits="userSpaceOnUse" x="1274" y="301" width="44" height="55"><rect x="1274" y="301" width="44" height="55" fill="url(#ecGridOldFeather)"/></mask>
  <clipPath id="ecGridOldPipe"><rect x="1270" y="348" width="53" height="37"/></clipPath>
@@ -520,13 +528,15 @@ const gridRelocation=`<defs>
  <g clip-path="url(#ecGridOldPipe)"><use href="#ecMobileArtwork" xlink:href="#ecMobileArtwork" transform="translate(-100 0)"/></g>
  <g clip-path="url(#ecGridStem)"><use href="#ecMobileArtwork" xlink:href="#ecMobileArtwork" transform="translate(32 0)"/></g>`;
 
-const body=`
-<g transform="translate(0 20)">
- <defs><image id="ecMobileArtwork" href="${bg}" xlink:href="${bg}" x="0" y="0" width="1672" height="941" preserveAspectRatio="none"/></defs><use href="#ecMobileArtwork" xlink:href="#ecMobileArtwork"/>${solarRelocation}${gridRelocation}${houseLights}${compactAcBase}${teeUnderlay}
- ${fanOverlay}${chargerLamp}
- ${busLines}${lines}
- ${ecFittings}
- ${compactAcPlate}
+const body=()=>`
+<g id="ec-landscape-body" transform="translate(0 20)">
+ ${fixed('landscape-background',()=>`<defs><image id="ecMobileArtwork" href="${bg}" xlink:href="${bg}" x="0" y="0" width="1672" height="941" preserveAspectRatio="none"/></defs><use href="#ecMobileArtwork" xlink:href="#ecMobileArtwork"/>${solarRelocation()}${gridRelocation()}`)}
+ ${slot('landscape-house-lights',houseLights)}
+ ${fixed('landscape-pipe-underlay',()=>compactAcBase()+teeUnderlay())}
+ ${slot('landscape-fan',fanOverlay)}${slot('landscape-charger-lamp',chargerLamp)}
+ ${slot('landscape-flow',busLines+lines)}
+ ${fixed('landscape-fittings',ecFittings)}
+ ${fixed('landscape-ac-plate',compactAcPlate)}
  ${pvStatusIcon(216,111,33)}${t(267,124,'ZONNEPANELEN',19,white,700,'start')}${t(267,157,kw2(pv),27,orange,700,'start')}${hit(197,94,236,80,'entity',resolve(cfg.zonnepanelen.totaal)||resolve(cfg.zonnepanelen.fasen[0]))}
  ${luminousIcon('house',871,102,white,37)}${t(923,118,'WONING',20,white,700,'start')}${t(923,152,(estimated&&load!==null?'≈ ':'')+kw2(load),27,orange,700,'start')}${hit(854,89,208,80,'nav','technische-details')}
   ${luminousIcon('grid',1374,105,cyan,36)}${t(1428,115,'OPENBAAR NET',18,white,700,'start')}
@@ -551,17 +561,18 @@ const left=rect&&Number.isFinite(rect.left)&&rect.left>=0&&rect.left<vw*.65?rect
 const available=Math.max(280,Math.floor(vw-left));
 const portrait=available<800 && (vh>available||available<560);
 const deskWidth=available;
-const svgDefs=` <defs><filter id="pipeGlow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="3" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+const svgDefs=()=>` <defs><filter id="pipeGlow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="3" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
  <filter id="ecFlowGlow" x="-75%" y="-75%" width="250%" height="250%"><feGaussianBlur stdDeviation="2.2"/></filter>
  <filter id="ecIconGlow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="2.2"/></filter>
  <filter id="ecBatteryGlow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.1" result="a"/><feMerge><feMergeNode in="a"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`;
 
 
+const renderMobile=()=>{
 const mHit=(x,y,w,h,kind,value)=>value?`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="7" fill="#ffffff" fill-opacity=".001" data-energy-kind="${kind}" data-energy-value="${esc(value)}" style="cursor:pointer;pointer-events:all;touch-action:manipulation" role="button" aria-label="${esc(value)}"/>`:'';
 const mTile=(x,y,w,h,tint='#3b8cba')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="11" fill="url(#ecMobileGlass)" stroke="#426981" stroke-width="1"/><path d="M${x+11} ${y+h-5}Q${x+w*.48} ${y+h+1} ${x+w-11} ${y+h-6}" stroke="${tint}" stroke-width="1.5" opacity=".8" fill="none" filter="url(#ecIconGlow)"/>`;
 const crop=(x,y,w,h,view,overlay='')=>{
  const [vx,vy,vw,vh]=view.split(' ').map(Number),scale=Math.min(w/vw,h/vh),dx=x+(w-vw*scale)/2,dy=y+(h-vh*scale)/2,id='ecCrop'+x+'_'+y;
- return `<defs><clipPath id="${id}" clipPathUnits="userSpaceOnUse"><rect x="${dx}" y="${dy}" width="${vw*scale}" height="${vh*scale}" rx="5"/></clipPath></defs><g clip-path="url(#${id})"><g transform="translate(${dx-vx*scale} ${dy-vy*scale}) scale(${scale})"><use href="#ecMobileArtwork" xlink:href="#ecMobileArtwork"/>${overlay}</g></g>`;
+ return slot(id,`${fixed(id+'-clip',()=>`<defs><clipPath id="${id}" clipPathUnits="userSpaceOnUse"><rect x="${dx}" y="${dy}" width="${vw*scale}" height="${vh*scale}" rx="5"/></clipPath></defs>`)}<g clip-path="url(#${id})"><g transform="translate(${dx-vx*scale} ${dy-vy*scale}) scale(${scale})">${fixed(id+'-artwork',()=>`<use href="#ecMobileArtwork" xlink:href="#ecMobileArtwork"/>`)}${slot(id+'-overlay',overlay)}</g></g>`);
 };
 const mobileWeather=weatherIcon(weatherCondition,316,52,weatherRainLevel);
 const mSources=[
@@ -569,16 +580,16 @@ const mSources=[
  {x:165,label:'Woning',p:load===null||estimated?null:-load,val:(estimated&&load!==null?'≈ ':'')+kw2(load),c:green,view:'574 78 500 251',kind:'nav',id:'technische-details'},
  {x:318,label:'Openbaar net',p:grid,val:kw2(grid===null?null:Math.abs(grid)),c:cyan,view:'1207 83 178 234',kind:'entity',id:grid!==null&&grid<0?cfg.p1.teruglevering:cfg.p1.afname}
 ];
-const mSource=mSources.map(o=>`${mTile(o.x,114,150,154,o.c)}${crop(o.x+5,120,140,96,o.view,o.label==='Zonnepanelen'?solarRelocation:o.label==='Woning'?houseLights:o.label==='Openbaar net'?gridRelocation:'')}${o.label==='Zonnepanelen'?pvStatusIcon(o.x+9,216,17):''}${t(o.x+(o.label==='Zonnepanelen'?82:75),o.label==='Openbaar net'?223:232,o.label,14,'#eaf4fb',650)}${t(o.x+75,o.label==='Openbaar net'?244:254,o.val,19,o.c,700)}${o.label==='Openbaar net'?t(o.x+75,262,'Vandaag: '+kwh2(importDay),12,'#c6e7fa',600):''}${mHit(o.x,114,150,154,o.kind,o.id)}`).join('');
+const mSource=mSources.map(o=>slot('portrait-source-'+o.x,`${mTile(o.x,114,150,154,o.c)}${crop(o.x+5,120,140,96,o.view,o.label==='Zonnepanelen'?fixed('portrait-solar-relocation',solarRelocation):o.label==='Woning'?houseLights:o.label==='Openbaar net'?fixed('portrait-grid-relocation',gridRelocation):'')}${o.label==='Zonnepanelen'?pvStatusIcon(o.x+9,216,17):''}${t(o.x+(o.label==='Zonnepanelen'?82:75),o.label==='Openbaar net'?223:232,o.label,14,'#eaf4fb',650)}${t(o.x+75,o.label==='Openbaar net'?244:254,o.val,19,o.c,700)}${o.label==='Openbaar net'?t(o.x+75,262,'Vandaag: '+kwh2(importDay),12,'#c6e7fa',600):''}${mHit(o.x,114,150,154,o.kind,o.id)}`)).join('');
 const mFlow=(x,y,y2,p,c,reverse)=>branchFlow(`M${x} ${y}V${y2}`,Math.abs(y-y2),p,c,reverse);
 const mBus=`<path d="M87 268V292H393V268M240 268V292M125 292V320M355 292V320" fill="none" stroke="#483529" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="M87 268V292H393V268M240 268V292M125 292V320M355 292V320" fill="none" stroke="#aa7752" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>${mSources.map(o=>mFlow(o.x+75,271,286,o.p,green,o.p!==null&&o.p<0)).join('')}${mFlow(125,302,317,wpTotal,green,false)}${mFlow(355,302,317,evPower,green,false)}<rect x="188" y="282" width="104" height="20" rx="10" fill="#0b2333" stroke="#7392a3"/>${t(240,295.5,'AC VERDEELNET',10,white,650)}`;
 const mEquipment=[
  {x:12,label:'Warmtepomp',p:wpTotal,view:'161 435 290 210',kind:'entity',id:cfg.warmtepomp.vermogen},
  {x:246,label:'Laadpaal',p:evPower,view:'587 431 130 210',kind:'nav',id:'laadpaal'}
-].map(o=>`${mTile(o.x,320,222,188,green)}${crop(o.x+7,325,208,129,o.view,o.label==='Warmtepomp'?fanOverlay:chargerLamp)}${t(o.x+111,472,o.label,17,white,650)}${t(o.x+111,497,kw2(o.p),23,o.p!==null&&o.p>limit?green:'#bbc9d3',700)}${mHit(o.x,320,222,188,o.kind,o.id)}`).join('');
+].map(o=>slot('portrait-equipment-'+o.x,`${mTile(o.x,320,222,188,green)}${crop(o.x+7,325,208,129,o.view,o.label==='Warmtepomp'?fanOverlay:chargerLamp)}${t(o.x+111,472,o.label,17,white,650)}${t(o.x+111,497,kw2(o.p),23,o.p!==null&&o.p>limit?green:'#bbc9d3',700)}${mHit(o.x,320,222,188,o.kind,o.id)}`)).join('');
 const mBatteries=bat.map((b,i)=>{
  const x=[12,165,318][i],bx=[926,1160,1393][i],name=String(b.naam),c=b.soc===null?'#9babb4':b.soc<15?'#ff7466':green;
- return `${mTile(x,524,150,195,b.color)}${crop(x+14,530,122,116,`${bx} 430 171 216`,batteryBar(b,i))}${t(x+75,663,name.length>20?name.slice(0,19)+'…':name,Math.min(15,Math.max(11,230/name.length)),white,650)}${t(x+75,687,b.soc===null?'— %':fmt(b.soc,0)+'%',24,c,700)}${t(x+75,706,kw2(b.p===null?null:Math.abs(b.p))+' · '+b.mode,11,b.color,550)}${mHit(x,524,150,195,'nav','accubediening')}`;
+ return slot('portrait-battery-'+i,`${mTile(x,524,150,195,b.color)}${crop(x+14,530,122,116,`${bx} 430 171 216`,batteryBar(b,i))}${t(x+75,663,name.length>20?name.slice(0,19)+'…':name,Math.min(15,Math.max(11,230/name.length)),white,650)}${t(x+75,687,b.soc===null?'— %':fmt(b.soc,0)+'%',24,c,700)}${t(x+75,706,kw2(b.p===null?null:Math.abs(b.p))+' · '+b.mode,11,b.color,550)}${mHit(x,524,150,195,'nav','accubediening')}`);
 }).join('');
 const mPhases=cfg.p1.fasen.map((f,i)=>{
  const x=[12,165,318][i],a=power(f.afname),e=power(f.teruglevering),net=a===null||e===null?null:a-e;
@@ -594,18 +605,20 @@ ${bat.map((b,i)=>{
  }).join('')}${mHit(12,y,456,98,'nav','technische-details')}`;
 }).join('')}`;
 const mNav=[['Accubediening','accubediening','battery'],['Laadpaal','laadpaal','car'],['Technische details','technische-details','gear']].map(([l,path,kind],i)=>{const y=1240+i*52;return `${mTile(12,y,456,46,cyan)}${icon(kind,28,y+11,'#bde7ff',23)}${t(240,y+30,l,19,white,600)}${mHit(12,y,456,46,'nav',path)}`;}).join('');
-const mobile=`<defs><image id="ecMobileArtwork" href="${bg}" xlink:href="${bg}" width="1672" height="941"/><linearGradient id="ecMobileGlass" x2="0" y2="1"><stop stop-color="#17354b"/><stop offset=".48" stop-color="#091a29"/><stop offset="1" stop-color="#103245"/></linearGradient></defs>
+return `<g id="ec-portrait-body" data-ec-slot="">${fixed('portrait-background',()=>`<defs><image id="ecMobileArtwork" href="${bg}" xlink:href="${bg}" width="1672" height="941"/><linearGradient id="ecMobileGlass" x2="0" y2="1"><stop stop-color="#17354b"/><stop offset=".48" stop-color="#091a29"/><stop offset="1" stop-color="#103245"/></linearGradient></defs>
 <rect width="480" height="1400" fill="#06131f"/>
-<rect width="480" height="103" rx="9" fill="#0b202f" stroke="#33596d"/>
+<rect width="480" height="103" rx="9" fill="#0b202f" stroke="#33596d"/>`)}
+<g id="ec-slot-portrait-header" data-ec-slot="">
 ${luminousIcon('house',12,13,cyan,23)}${t(42,33,'ENERGIECENTRALE',23,white,700,'start')}${t(468,34,digitalClock,29,'#ffd69b',700,'end')}
 <rect x="12" y="49" width="220" height="34" rx="17" fill="#10362d" stroke="${accent}"/><circle cx="27" cy="66" r="4" fill="${accent}"/>${t(125,71,headerStatusText,14,'#def7e9',550)}
 ${t(246,57,'Buiten',11,'#c9e0f0',500,'start')}${t(246,80,fmt(outside,1)+' °C',19,white,700,'start')}${mobileWeather}${t(365,57,'Morgen max.',11,'#c9e0f0',500,'start')}${t(365,80,fmt(weatherTomorrowHigh,1)+' °C',18,'#ffd7a1',700,'start')}
-${mSource}${mBus}${mEquipment}${mBatteries}${mPhases}${mKpis}${mNav}`;
-const screen=portrait?mobile:body+header+hitSvg(true);
+</g>${slot('portrait-sources',mSource)}${slot('portrait-bus',mBus)}${slot('portrait-equipment',mEquipment)}${slot('portrait-batteries',mBatteries)}${slot('portrait-phases',mPhases)}${slot('portrait-kpis',mKpis)}${slot('portrait-nav',mNav)}</g>`;
+};
+const screen=portrait?renderMobile():body()+slot('landscape-header',header)+slot('landscape-header-hits',hitSvg(true));
 const viewBox=portrait?'0 0 480 1400':'0 0 1672 961';
 // Explicit pixels based on available panel width remove the intrinsic 1050px shrink-to-fit.
 // No minimum SVG width: in landscape the original artwork scales in both directions.
-return `<div class="ec3d-responsive" style="width:${deskWidth}px;touch-action:pan-x pan-y pinch-zoom"><svg class="ec-screen" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="${viewBox}" width="${deskWidth}" style="display:block;width:100%;height:auto;min-width:0;font-family:Arial,sans-serif;background:#06131f">${svgDefs}${screen}</svg></div>`;
+return `<div class="ec3d-responsive" style="width:${deskWidth}px;touch-action:pan-x pan-y pinch-zoom"><svg class="ec-screen" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="${viewBox}" width="${deskWidth}" style="display:block;width:100%;height:auto;min-width:0;font-family:Arial,sans-serif;background:#06131f">${fixed('shared-svg-definitions',svgDefs)}${screen}</svg></div>`;
 
 
 }
