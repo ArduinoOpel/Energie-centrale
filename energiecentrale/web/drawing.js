@@ -132,16 +132,11 @@ if(p1DailyDirect===null&&p1Counters.length&&typeof dayHass?.callApi==='function'
 const p1DayEnergy=p1DailyDirect!==null?p1DailyDirect:p1Cache.base&&p1Counters.every((id,i)=>day(id)!==null&&day(id)>=p1Cache.base[i])?p1Counters.reduce((sum,id,i)=>sum+day(id)-p1Cache.base[i],0):null;
 
 const pvDays=day(cfg.zonnepanelen.opwek_vandaag),importDay=p1DayEnergy,chargedDay=total(bat.map(b=>day(b.geladen_vandaag))),dischargedDay=total(bat.map(b=>day(b.ontladen_vandaag)));
-const charging=bat.filter(b=>b.p!==null&&b.p>limit).length,discharging=bat.filter(b=>b.p!==null&&b.p< -limit).length;
-const headerStatusText=bp===null?'Meetdata onvolledig':charging&&discharging?'Gemengd bedrijf':charging?'Accu’s laden':discharging?'Accu’s ontladen':'Energiebeheer actief';
-const accent=bp===null?'#ffc166':charging?'#51e2a5':discharging?'#ffc16d':'#58e2ab';
 const clamp=(v,l,h)=>Math.max(l,Math.min(h,v)), safe=esc;
-const digitalClock=new Date().toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
 const t=(x,y,v,size=20,color='#f2f7ff',weight=500,anchor='middle')=>`<text x="${x}" y="${y}" text-anchor="${anchor}" font-size="${size}" font-weight="${weight}" fill="${color}" stroke="#091421" stroke-opacity=".35" stroke-width=".6" paint-order="stroke">${esc(v)}</text>`;
 const kw2=n=>n===null||!Number.isFinite(n)?'— kW':fmt(n/1000,3)+' kW';
 const kwh2=n=>n===null||!Number.isFinite(n)?'— kWh':fmt(n,2)+' kWh';
 const hits=[];
-const historyHit=(x,y,w,h,id)=>{const actual=resolve(id);if(actual)hits.push({x,y,w,h,kind:'entity',value:actual,header:true});return '';};
 const hit=(x,y,w,h,kind,value)=>{if(value)hits.push({x,y,w,h,kind,value,header:false});return '';};
 const hitSvg=(isHeader=false)=>hits.filter(h=>h.header===isHeader).map(h=>`<rect x="${h.x}" y="${h.y}" width="${h.w}" height="${h.h}" rx="7" fill="#ffffff" fill-opacity="0.001" stroke="none" data-energy-kind="${h.kind}" data-energy-value="${esc(h.value)}" style="cursor:pointer;pointer-events:all;touch-action:manipulation" role="button" aria-label="${esc(h.value)}"/>`).join('');
 // Support native mouse and touchscreen taps without triggering a command during redraw.
@@ -244,153 +239,6 @@ const batteryKpi=(b,i)=>{
  }).join('')}
  ${hit(x,754,w,105,'nav','technische-details')}`;
 };
-
-// Find the installed Home Assistant weather entity automatically.
-// Prefer Home/forecast_home and entities capable of returning daily forecasts.
-const whass=typeof hass!=='undefined'?hass:this.hass;
-const weatherEntities=Object.values(states).filter(e=>e?.entity_id?.startsWith('weather.') && !['unknown','unavailable'].includes(e.state));
-const preferredWeather=['weather.forecast_home','weather.home','weather.thuis'];
-const dailyWeather=weatherEntities.filter(e=>(Number(e.attributes?.supported_features)||0)&1);
-const weatherPool=dailyWeather.length?dailyWeather:weatherEntities;
-const weatherEntity=preferredWeather.map(id=>weatherPool.find(e=>e.entity_id===id)).find(Boolean)||weatherPool[0]||null;
-const weatherId=weatherEntity?.entity_id;
-const weatherNow=Date.now();
-const weatherZone=whass?.config?.time_zone||Intl.DateTimeFormat().resolvedOptions().timeZone;
-const dayParts=date=>{
-  const parts=new Intl.DateTimeFormat('en-CA',{timeZone:weatherZone,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(date);
-  return Object.fromEntries(parts.filter(p=>p.type!=='literal').map(p=>[p.type,p.value]));
-};
-const weatherDateKey=date=>{
-  if(typeof date==='string' && /^\d{4}-\d{2}-\d{2}$/.test(date))return date;
-  const dt=new Date(date);
-  if(!Number.isFinite(dt.getTime()))return '';
-  const d=dayParts(dt);return d.year+'-'+d.month+'-'+d.day;
-};
-const weatherToday=dayParts(new Date(weatherNow));
-const weatherHour=Number(new Intl.DateTimeFormat('en-GB',{timeZone:weatherZone,hour:'2-digit',hourCycle:'h23'}).format(new Date(weatherNow)));
-const weatherTomorrow=weatherHour>=18;
-const weatherTargetDate=new Date(Date.UTC(Number(weatherToday.year),Number(weatherToday.month)-1,Number(weatherToday.day)+(weatherTomorrow?1:0)));
-const weatherTargetKey=weatherTargetDate.toISOString().slice(0,10);
-if(!this.__energyWeather41 || this.__energyWeather41.id!==weatherId)this.__energyWeather41={id:weatherId,items:[],next:0,loading:false,fetched:0};
-const weatherCache=this.__energyWeather41;
-// A read-only service call every 30 minutes at most, not each clock redraw.
-// Failed requests retry after 10 minutes; old cache is not displayed indefinitely.
-if(weatherId && typeof whass?.callWS==='function' && !weatherCache.loading && weatherNow>=weatherCache.next){
-  weatherCache.loading=true;
-  weatherCache.next=weatherNow+600000;
-  Promise.resolve().then(()=>whass.callWS({
-    type:'call_service',domain:'weather',service:'get_forecasts',
-    service_data:{type:'daily'},target:{entity_id:weatherId},return_response:true
-  })).then(result=>{
-    const response=result?.response||result?.result?.response||result;
-    const items=response?.[weatherId]?.forecast;
-    if(Array.isArray(items)&&items.length){
-      weatherCache.items=items;weatherCache.fetched=Date.now();weatherCache.next=Date.now()+1800000;
-    }
-  }).catch(()=>{}).finally(()=>{weatherCache.loading=false;});
-}
-// Hourly rain data is cached independently; daily forecast remains the fallback.
-if(weatherId && typeof whass?.callWS==='function' && ((Number(weatherEntity?.attributes?.supported_features)||0)&2) && !weatherCache.hourlyLoading && weatherNow>=(weatherCache.hourlyNext||0)){
-  weatherCache.hourlyLoading=true;weatherCache.hourlyNext=weatherNow+600000;
-  Promise.resolve().then(()=>whass.callWS({
-    type:'call_service',domain:'weather',service:'get_forecasts',
-    service_data:{type:'hourly'},target:{entity_id:weatherId},return_response:true
-  })).then(result=>{
-    const response=result?.response||result?.result?.response||result;
-    const items=response?.[weatherId]?.forecast;
-    if(Array.isArray(items)&&items.length){weatherCache.hourlyItems=items;weatherCache.hourlyFetched=Date.now();weatherCache.hourlyNext=Date.now()+1800000;}
-  }).catch(()=>{}).finally(()=>{weatherCache.hourlyLoading=false;});
-}
-const weatherFreshItems=weatherCache.fetched&&weatherNow-weatherCache.fetched<=21600000?weatherCache.items:[];
-const weatherForecast=weatherFreshItems.find(item=>weatherDateKey(item.datetime)===weatherTargetKey && item.condition);
-const weatherTomorrowKey=new Date(Date.UTC(Number(weatherToday.year),Number(weatherToday.month)-1,Number(weatherToday.day)+1)).toISOString().slice(0,10);
-const weatherTomorrowForecast=weatherFreshItems.find(item=>weatherDateKey(item.datetime)===weatherTomorrowKey);
-const forecastCelsius=value=>{
-  if(value===null||value===undefined||value===''||!Number.isFinite(Number(value)))return null;
-  const n=Number(value);
-  return weatherEntity?.attributes?.temperature_unit==='°F'?(n-32)*5/9:n;
-};
-const weatherTomorrowHigh=forecastCelsius(weatherTomorrowForecast?.temperature);
-const weatherTomorrowLow=forecastCelsius(weatherTomorrowForecast?.templow);
-const weatherCondition=weatherForecast?.condition||weatherEntity?.state||'unknown';
-const weatherLabel=weatherForecast?(weatherTomorrow?'Morgen':'Vandaag'):(weatherEntity?'Actueel':'Geen weerdata');
-// Display the strongest predicted hourly rain on the selected day (mm/hour).
-// If only a daily total is available, use separate thresholds for mm/day.
-const precipitationMm=value=>{
-  if(value===null||value===undefined||value===''||!Number.isFinite(Number(value))||Number(value)<0)return null;
-  return Number(value)*(['in','inch','inches'].includes(String(weatherEntity?.attributes?.precipitation_unit||'mm').toLowerCase())?25.4:1);
-};
-const weatherHourlyItems=weatherCache.hourlyFetched&&weatherNow-weatherCache.hourlyFetched<=21600000?(weatherCache.hourlyItems||[]):[];
-const weatherRainHours=weatherHourlyItems.filter(item=>weatherDateKey(item.datetime)===weatherTargetKey && (weatherTomorrow||new Date(item.datetime).getTime()>=weatherNow-3600000) && !['snowy','snowy-rainy','hail'].includes(item.condition)).map(item=>precipitationMm(item.precipitation)).filter(v=>v!==null);
-const weatherMaxHour=weatherRainHours.length?Math.max(...weatherRainHours):null;
-const weatherRainTotal=precipitationMm(weatherForecast?.precipitation);
-const rainLevelFor=(amount,thresholds)=>amount===null?null:amount<=0?0:1+thresholds.filter(limit=>amount>=limit).length;
-const weatherRainLevel=weatherMaxHour!==null&&(weatherMaxHour>0||weatherRainTotal===null||weatherRainTotal===0)
-  ?rainLevelFor(weatherMaxHour,[.25,.75,2,5])
-  :rainLevelFor(weatherRainTotal,[.5,2,5,12]);
-const weatherIcon=(condition,x,y,rainLevel=null)=>{
-  const c=String(condition||'unknown').toLowerCase();
-  const defs=`<defs>
-    <linearGradient id="wpCloud44" x1="0%" y1="0%" x2="0%" y2="100%"><stop stop-color="#f8fcff"/><stop offset=".35" stop-color="#d5e8f4"/><stop offset=".73" stop-color="#8ba9bf"/><stop offset="1" stop-color="#456480"/></linearGradient>
-    <radialGradient id="wpSun44" cx="32%" cy="25%" r="80%"><stop stop-color="#fff5bb"/><stop offset=".38" stop-color="#ffe17b"/><stop offset=".74" stop-color="#f5a823"/><stop offset="1" stop-color="#c46c13"/></radialGradient>
-    <linearGradient id="wpRay44" x2="0" y2="1"><stop stop-color="#fff2a1"/><stop offset="1" stop-color="#f7ad36"/></linearGradient>
-    <linearGradient id="wpMoon44" x1="0%" y1="0%" x2="90%" y2="100%"><stop stop-color="#f2faff"/><stop offset=".45" stop-color="#d0e4f6"/><stop offset="1" stop-color="#6486a5"/></linearGradient>
-    <linearGradient id="wpRain44" x1="0%" y1="0%" x2="85%" y2="100%"><stop stop-color="#c3f5ff"/><stop offset=".35" stop-color="#63c7ff"/><stop offset="1" stop-color="#1477c6"/></linearGradient>
-    <radialGradient id="wpHail44" cx="29%" cy="22%" r="80%"><stop stop-color="#fff"/><stop offset=".45" stop-color="#cee8fa"/><stop offset="1" stop-color="#668ea8"/></radialGradient>
-  </defs>`;
-  const cloudShape='M8 26C3 26 1 23 1 18C1 13 5 10 10 11C11 4 18 2 23 7C28 4 34 8 34 14C41 15 42 25 34 26Z';
-  const cloud=`<path d="${cloudShape}" transform="translate(0 2.2)" fill="#061525" opacity=".8"/><path d="${cloudShape}" fill="url(#wpCloud44)" stroke="#aac7df" stroke-width=".6"/><path d="M5 17Q6 11 11 13Q13 5 19 6Q22 6 24 9Q29 7 32 12" fill="none" stroke="#fff" stroke-opacity=".70" stroke-width="1.25" stroke-linecap="round"/>`;
-  const level=rainLevel===null?(c==='pouring'?5:3):Math.max(0,Math.min(5,rainLevel));
-  const dropSizes=[0,.57,.72,.90,1.07,1.23], dropScale=dropSizes[level];
-  const rain=Array.from({length:level},(_,i)=>{
-    const cx=level===1?20:5+i*30/(level-1), cy=29+(i%2)*.9;
-    return `<g transform="translate(${cx} ${cy}) scale(${dropScale})"><path d="M0 0Q-3.5 5 -2.7 7.3Q0 11 2.7 7.3Q3.5 5 0 0Z" transform="translate(.6 .8)" fill="#06253b" opacity=".8"/><path d="M0 0Q-3.5 5 -2.7 7.3Q0 11 2.7 7.3Q3.5 5 0 0Z" fill="url(#wpRain44)" stroke="#a8e8ff" stroke-width=".35"/><path d="M-.7 2.8Q-2.1 5 -1.6 6" fill="none" stroke="#e0f7ff" stroke-width=".65" stroke-linecap="round" opacity=".82"/></g>`;
-  }).join('');
-  const snow=[8,20,32].map(cx=>`<g transform="translate(${cx} 34)" stroke-linecap="round" fill="none"><path d="M0 -4.5V4.5M-4 -2.2L4 2.2M-4 2.2L4 -2.2" stroke="#38617d" stroke-width="2.6" transform="translate(0 .8)"/><path d="M0 -4.5V4.5M-4 -2.2L4 2.2M-4 2.2L4 -2.2" stroke="#dff6ff" stroke-width="1.5"/></g>`).join('');
-  const hail=[8,20,32].map(cx=>`<circle cx="${cx}" cy="35" r="3" fill="#061525" opacity=".7"/><circle cx="${cx}" cy="34" r="3" fill="url(#wpHail44)" stroke="#c7e9ff" stroke-width=".4"/>`).join('');
-  let body='';
-  if(c==='sunny'){
-    const rays=Array.from({length:8},(_,i)=>`<path d="M20 2V7" transform="rotate(${i*45} 20 20)" stroke="url(#wpRay44)" stroke-width="2.2" stroke-linecap="round"/>`).join('');
-    body=`<g filter="url(#pipeGlow)" opacity=".42">${rays}<circle cx="20" cy="20" r="11" fill="#ffb138"/></g>${rays}<circle cx="20" cy="21" r="11" fill="#a56315" opacity=".8"/><circle cx="20" cy="20" r="10.8" fill="url(#wpSun44)" stroke="#ffda75" stroke-width=".5"/><path d="M12 17Q15 11 21 11" fill="none" stroke="#fff4b7" stroke-width="1.4" stroke-linecap="round" opacity=".8"/>`;
-  }else if(c==='clear-night'){
-    const shape='M27 3C11 1 3 12 7 26C11 37 31 37 35 23C21 28 12 15 27 3Z';
-    body=`<path d="${shape}" transform="translate(1 1.6)" fill="#29435d"/><path d="${shape}" fill="url(#wpMoon44)" stroke="#d2eaff" stroke-width=".65"/><path d="M10 15Q13 6 22 5" fill="none" stroke="#fff" stroke-width="1.1" opacity=".75"/><path d="M32 2V10M28 6H36" stroke="#e6f4ff" stroke-width="1.4" stroke-linecap="round"/>`;
-  }else if(c==='hail'){body=cloud+hail;}
-  else if(c==='snowy'||c==='snowy-rainy'){body=cloud+snow;}
-  else if(['rainy','pouring','lightning-rainy','lightning'].includes(c)){body=cloud+rain;}
-  else if(rainLevel>0&&['cloudy','partlycloudy','fog','windy','windy-variant'].includes(c)){body=cloud+rain;}
-  else if(['cloudy','partlycloudy','fog','windy','windy-variant','exceptional'].includes(c)){body=`<g transform="translate(0 5)">${cloud}</g>`;}
-  else{body='<path d="M16 12Q16 6 22 6Q29 6 29 12Q29 16 22 19V23" stroke="#7995aa" fill="none" stroke-width="2"/><circle cx="22" cy="29" r="1.2" fill="#7995aa"/>';}
-  return `<g transform="translate(${x} ${y}) scale(1.05)">${defs}${body}</g>`;
-};
-
-const outside=num('sensor.daikin_altherma_4_buitentemperatuur')??forecastCelsius(weatherEntity?.attributes?.temperature);
-const header=`<defs>
-  <linearGradient id="headerBackground" x2="0" y2="1"><stop stop-color="#08131c"/><stop offset="1" stop-color="#0b1c29"/></linearGradient>
-  <linearGradient id="headerStatus" x2="0" y2="1"><stop stop-color="${accent}" stop-opacity=".36"/><stop offset=".5" stop-color="#112c29" stop-opacity=".96"/><stop offset="1" stop-color="${accent}" stop-opacity=".23"/></linearGradient>
-
-  <linearGradient id="headerEdge"><stop stop-color="#1b5979" stop-opacity=".18"/><stop offset=".5" stop-color="#2aaef4" stop-opacity=".8"/><stop offset="1" stop-color="#1b5979" stop-opacity=".18"/></linearGradient>
-</defs>
-<rect width="1672" height="82" fill="url(#headerBackground)"/>
-<path d="M0 81H1672" stroke="url(#headerEdge)" stroke-width="2"/>
-<image href="./asset_72b2e3f775575b26.svg" x="24" y="5" width="73" height="71"/>
-<path d="M130 14V68M1110 14V68M1400 14V68" stroke="#628094" stroke-width="1.3" opacity=".8"/>
-${t(157,57,'ENERGIECENTRALE',42,'#eaf5ff',700,'start')}
-<rect x="743" y="20" width="337" height="43" rx="22" fill="url(#headerStatus)" stroke="${accent}" stroke-opacity=".72"/>
-<circle cx="768" cy="41.5" r="8" fill="${accent}" filter="url(#pipeGlow)" opacity=".8"/><circle cx="768" cy="41.5" r="6" fill="${accent}"/>
-${t(927,48,headerStatusText,headerStatusText.length>27?16:19,'#e7f8f2',500)}
-${t(1128,26,'Buiten nu',14,'#c9e0f0',500,'start')}
-${t(1128,56,fmt(outside,1)+' °C',27,'#f1f7ff',600,'start')}
-<path d="M1233 16V67" stroke="#466479" opacity=".65"/>
-${weatherIcon(weatherCondition,1243,12,weatherRainLevel)}
-${t(1264,71,weatherLabel==='Geen weerdata'?'Geen data':weatherLabel,10,'#9cc5dd',500)}
-${t(1296,24,'Morgen max.',13,'#c9e0f0',500,'start')}
-${t(1296,50,fmt(weatherTomorrowHigh,1)+' °C',23,'#ffd7a1',600,'start')}
-${weatherTomorrowLow!==null?t(1296,69,'Min. '+fmt(weatherTomorrowLow,1)+' °C',11,'#bcd3e6',500,'start'):''}
-${historyHit(1114,5,119,72,'sensor.daikin_altherma_4_buitentemperatuur','Buitentemperatuur')}
-${historyHit(1235,5,163,72,weatherId,'Weersverwachting')}
-${t(1537,64,digitalClock,64,'#ffd69b',700)}`;
-
 
 const bg="./asset_8d54a2ca8118e917.webp";
 // Fixed artwork is materialized by patchMarkup only once per layout.
@@ -567,7 +415,6 @@ const crop=(x,y,w,h,view,overlay='')=>{
  const [vx,vy,vw,vh]=view.split(' ').map(Number),scale=Math.min(w/vw,h/vh),dx=x+(w-vw*scale)/2,dy=y+(h-vh*scale)/2,id='ecCrop'+x+'_'+y;
  return slot(id,`${fixed(id+'-clip',()=>`<defs><clipPath id="${id}" clipPathUnits="userSpaceOnUse"><rect x="${dx}" y="${dy}" width="${vw*scale}" height="${vh*scale}" rx="5"/></clipPath></defs>`)}<g clip-path="url(#${id})"><g transform="translate(${dx-vx*scale} ${dy-vy*scale}) scale(${scale})">${fixed(id+'-artwork',()=>`<use href="#ecMobileArtwork" xlink:href="#ecMobileArtwork"/>`)}${slot(id+'-overlay',overlay)}</g></g>`);
 };
-const mobileWeather=weatherIcon(weatherCondition,316,52,weatherRainLevel);
 const mSources=[
  {x:12,label:'Zonnepanelen',p:pv,val:kw2(pv),c:orange,view:'95 180 410 142',kind:'entity',id:resolve(cfg.zonnepanelen.totaal)||resolve(cfg.zonnepanelen.fasen[0])},
  {x:165,label:'Woning',p:load===null||estimated?null:-load,val:(estimated&&load!==null?'≈ ':'')+kw2(load),c:green,view:'574 78 500 251',kind:'nav',id:'technische-details'},
@@ -601,17 +448,13 @@ const mNav=[['Accubediening','accubediening','battery'],['Laadpaal','laadpaal','
 return `<g id="ec-portrait-body" data-ec-slot="">${fixed('portrait-background',()=>`<defs><image id="ecMobileArtwork" href="${bg}" xlink:href="${bg}" width="1672" height="941"/><linearGradient id="ecMobileGlass" x2="0" y2="1"><stop stop-color="#17354b"/><stop offset=".48" stop-color="#091a29"/><stop offset="1" stop-color="#103245"/></linearGradient></defs>
 <rect width="480" height="1400" fill="#06131f"/>
 <rect width="480" height="103" rx="9" fill="#0b202f" stroke="#33596d"/>`)}
-<g id="ec-slot-portrait-header" data-ec-slot="">
-<image href="./asset_72b2e3f775575b26.svg" x="9" y="9" width="29" height="29"/>${t(42,33,'ENERGIECENTRALE',23,white,700,'start')}${t(468,34,digitalClock,29,'#ffd69b',700,'end')}
-<rect x="12" y="49" width="220" height="34" rx="17" fill="#10362d" stroke="${accent}"/><circle cx="27" cy="66" r="4" fill="${accent}"/>${t(125,71,headerStatusText,14,'#def7e9',550)}
-${t(246,57,'Buiten',11,'#c9e0f0',500,'start')}${t(246,80,fmt(outside,1)+' °C',19,white,700,'start')}${mobileWeather}${t(365,57,'Morgen max.',11,'#c9e0f0',500,'start')}${t(365,80,fmt(weatherTomorrowHigh,1)+' °C',18,'#ffd7a1',700,'start')}
-</g>${slot('portrait-sources',mSource)}${slot('portrait-bus',mBus)}${slot('portrait-equipment',mEquipment)}${slot('portrait-batteries',mBatteries)}${slot('portrait-phases',mPhases)}${slot('portrait-kpis',mKpis)}${slot('portrait-nav',mNav)}</g>`;
+${slot('portrait-sources',mSource)}${slot('portrait-bus',mBus)}${slot('portrait-equipment',mEquipment)}${slot('portrait-batteries',mBatteries)}${slot('portrait-phases',mPhases)}${slot('portrait-kpis',mKpis)}${slot('portrait-nav',mNav)}</g>`;
 };
-const screen=portrait?renderMobile():body()+slot('landscape-header',header)+slot('landscape-header-hits',hitSvg(true));
-const viewBox=portrait?'0 0 480 1400':'0 0 1672 961';
+const screen=portrait?renderMobile():body();
+const viewBox=portrait?'0 103 480 1297':'0 82 1672 879';
 // Fixed intrinsic dimensions define the aspect ratio; CSS fits the artwork
 // inside its containing block without recalculating it from live state.
-const intrinsicWidth=portrait?480:1672,intrinsicHeight=portrait?1400:961;
+const intrinsicWidth=portrait?480:1672,intrinsicHeight=portrait?1297:879;
 return `<div class="ec3d-responsive" style="width:100%;touch-action:pan-x pan-y pinch-zoom"><svg class="ec-screen" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="${viewBox}" width="${intrinsicWidth}" height="${intrinsicHeight}" style="display:block;width:100%;height:auto;max-width:100%;min-width:0;font-family:Arial,sans-serif;background:#06131f">${fixed('shared-svg-definitions',svgDefs)}${screen}</svg></div>`;
 
 
@@ -688,7 +531,7 @@ if(summaryOnly){
   const a=power(f.afname),e=power(f.teruglevering);
   return {a,e,net:a===null||e===null?null:a-e,v:num(f.spanning),amp:num(f.stroom)};
  });
- return {phases,bat,pv,grid,pvph,evph,siteLoad,stored,estimated,limit,num};
+ return {phases,bat,pv,grid,pvph,evph,siteLoad,stored,estimated,limit,num,bp};
 }
 const home=siteLoad===null||knownHeatLoads===null||evPower===null?null:siteLoad-knownHeatLoads-evPower;
 const homeValid=home!==null&&home>=-limit; const load=homeValid?Math.max(0,home):null;
@@ -1218,8 +1061,15 @@ ${section('05','COMMUNICATIE & DIAGNOSTIEK','Beschikbaarheid en laatste statusup
 
 }
 
-export function carWeather(states,hass){
- const num=id=>{const v=states[id]?.state;return v!=null&&v!==''&&Number.isFinite(Number(v))?Number(v):null};
+export function commonHeader(states,hass,model,online,compact=false){
+const {bat,bp,limit,num}=model;
+const fmt = (n,d=0) => n === null ? '—' : n.toLocaleString('nl-NL',{minimumFractionDigits:d,maximumFractionDigits:d});
+const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const charging=bat.filter(b=>b.p!==null&&b.p>limit).length,discharging=bat.filter(b=>b.p!==null&&b.p< -limit).length;
+const headerStatusText=!online?'Geen verbinding':bp===null?'Meetdata onvolledig':charging&&discharging?'Gemengd bedrijf':charging?'Accu’s laden':discharging?'Accu’s ontladen':'Energiebeheer actief';
+const accent=!online?'#ffc166':bp===null?'#ffc166':charging?'#51e2a5':discharging?'#ffc16d':'#58e2ab';
+const digitalClock=new Date().toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false,timeZone:hass.config.time_zone});
+const t=(x,y,v,size=20,color='#f2f7ff',weight=500,anchor='middle')=>`<text x="${x}" y="${y}" text-anchor="${anchor}" font-size="${size}" font-weight="${weight}" fill="${color}" stroke="#091421" stroke-opacity=".35" stroke-width=".6" paint-order="stroke">${esc(v)}</text>`;
 // Find the installed Home Assistant weather entity automatically.
 // Prefer Home/forecast_home and entities capable of returning daily forecasts.
 const whass=typeof hass!=='undefined'?hass:this.hass;
@@ -1340,5 +1190,34 @@ const weatherIcon=(condition,x,y,rainLevel=null)=>{
 };
 
 const outside=num('sensor.daikin_altherma_4_buitentemperatuur')??forecastCelsius(weatherEntity?.attributes?.temperature);
-return {outside,high:weatherTomorrowHigh,icon:`<svg viewBox="0 0 46 46" width="100%" height="100%">${weatherIcon(weatherTomorrowForecast?.condition||'unknown',1,3)}</svg>`};
+const historyHit=(x,y,w,h,id)=>id?`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="transparent" data-info="${esc(id)}" style="cursor:pointer"/>`:'';
+const header=`<defs><filter id="pipeGlow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="3" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <linearGradient id="headerBackground" x2="0" y2="1"><stop stop-color="#08131c"/><stop offset="1" stop-color="#0b1c29"/></linearGradient>
+  <linearGradient id="headerStatus" x2="0" y2="1"><stop stop-color="${accent}" stop-opacity=".36"/><stop offset=".5" stop-color="#112c29" stop-opacity=".96"/><stop offset="1" stop-color="${accent}" stop-opacity=".23"/></linearGradient>
+
+  <linearGradient id="headerEdge"><stop stop-color="#1b5979" stop-opacity=".18"/><stop offset=".5" stop-color="#2aaef4" stop-opacity=".8"/><stop offset="1" stop-color="#1b5979" stop-opacity=".18"/></linearGradient>
+</defs>
+<rect width="1672" height="${compact?164:82}" fill="url(#headerBackground)"/>
+<path d="M0 ${compact?163:81}H1672" stroke="url(#headerEdge)" stroke-width="2"/>
+<g><image href="./asset_72b2e3f775575b26.svg" x="24" y="5" width="73" height="71"/>
+<rect width="124" height="82" fill="transparent" data-home="1" style="cursor:pointer"/><path d="M130 14V68" stroke="#628094" stroke-width="1.3" opacity=".8"/>
+${t(157,57,'ENERGIECENTRALE',42,'#eaf5ff',700,'start')}
+</g><g transform="${compact?'translate(-728 78)':'translate(0 0)'}"><rect x="743" y="20" width="337" height="43" rx="22" fill="url(#headerStatus)" stroke="${accent}" stroke-opacity=".72"/>
+<circle cx="768" cy="41.5" r="8" fill="${accent}" filter="url(#pipeGlow)" opacity=".8"/><circle cx="768" cy="41.5" r="6" fill="${accent}"/>
+${t(927,48,headerStatusText,headerStatusText.length>27?16:19,'#e7f8f2',500)}
+</g><g transform="${compact?'translate(-620 78)':'translate(0 0)'}"><path d="M1110 14V68M1400 14V68" stroke="#628094" stroke-width="1.3" opacity=".8"/>
+${t(1128,26,'Buiten nu',14,'#c9e0f0',500,'start')}
+${t(1128,56,fmt(outside,1)+' °C',27,'#f1f7ff',600,'start')}
+<path d="M1233 16V67" stroke="#466479" opacity=".65"/>
+${weatherIcon(weatherCondition,1243,12,weatherRainLevel)}
+${t(1264,71,weatherLabel==='Geen weerdata'?'Geen data':weatherLabel,10,'#9cc5dd',500)}
+${t(1296,24,'Morgen max.',13,'#c9e0f0',500,'start')}
+${t(1296,50,fmt(weatherTomorrowHigh,1)+' °C',23,'#ffd7a1',600,'start')}
+${weatherTomorrowLow!==null?t(1296,69,'Min. '+fmt(weatherTomorrowLow,1)+' °C',11,'#bcd3e6',500,'start'):''}
+${historyHit(1114,5,119,72,'sensor.daikin_altherma_4_buitentemperatuur','Buitentemperatuur')}
+${historyHit(1235,5,163,72,weatherId,'Weersverwachting')}
+</g><g transform="${compact?'translate(-810 0)':'translate(0 0)'}">${t(1537,64,digitalClock,64,'#ffd69b',700)}</g>`;
+
+
+return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${compact?'0 0 870 164':'0 0 1672 82'}" style="display:block;width:100%;height:auto;font-family:Arial,sans-serif">${header}</svg>`;
 }

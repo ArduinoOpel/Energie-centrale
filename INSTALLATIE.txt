@@ -1,8 +1,8 @@
-ENERGIECENTRALE 1.0.6 — Home Assistant-app voor amd64
+ENERGIECENTRALE 1.0.7 — Home Assistant-app voor amd64
 
 GitHub-update
 Pak de ZIP uit en upload de map energiecentrale in de hoofdmap van je repository op main.
-Laat repository.yaml in de hoofdmap staan. Controleer dat energiecentrale/config.yaml versie 1.0.6 vermeldt.
+Laat repository.yaml in de hoofdmap staan. Controleer dat energiecentrale/config.yaml versie 1.0.7 vermeldt.
 Ververs de app-winkel, werk de bestaande GitHub-app bij en heropen de pagina.
 Voor een lokale installatie plaats je de map in /addons/energiecentrale en werk je de lokale app bij.
 De ZIP bevat de bestaande persoonlijke HA-entiteiten. Controleer deze voor openbare publicatie.

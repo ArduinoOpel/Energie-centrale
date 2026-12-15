@@ -1,3 +1,9 @@
+# 1.0.7
+
+- Eén gedeelde bovenbalk voor Energiecentrale, Accubediening, Laadpaal en Technische details, met het huislogo, ENERGIECENTRALE, de actuele energiestatus, het weer en de klok.
+- Onder 800 pixels worden de gegevens over twee regels verdeeld.
+- Paginaspecifieke statusinformatie staat bij de navigatie. Tik op het huislogo om naar het overzicht te gaan.
+
 # 1.0.6
 
 - De Astra heeft de laadstekker bij het achterlicht. De kabel is onderdeel van de vaste illustratie.

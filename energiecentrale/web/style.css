@@ -100,3 +100,9 @@ html{overflow-y:auto;scrollbar-gutter:stable}
 .ev-door[data-lock=locked] .lock-mark{color:#74ff88}
 .ev-door[data-lock=unlocked] .lock-mark{color:#ff7868}
 .ev-door:not([data-lock=locked]) .shut,.ev-door:not([data-lock=unlocked]) .open,.ev-door:not([data-lock=unknown]) .unknown,.ev-door[data-lock=unknown] .padlock{display:none}
+
+#energy-header{display:block;width:100%;background:#08131c;line-height:0}
+#page-status{white-space:nowrap;font-size:13px;color:#c7e3ed;margin-left:10px}
+#page-status.ok{color:#69e8ad}
+.ev-crop{width:100%;min-width:960px;overflow:hidden}
+.ev-crop .ev-stage{margin-top:-4.485646%}
