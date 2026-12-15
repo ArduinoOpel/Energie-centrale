@@ -2,7 +2,7 @@ import * as draw from './drawing.js';
 import {patchMarkup,suspendAnimations} from './patch.js';
 const $=id=>document.getElementById(id);
 const state={},views={},activePointers=new Set();
-let page='energiecentrale',online=false,loaded=false,polling=false,config,initialized=false,resizeFrame=0,resumeAt=0,toastTimer,carNative=[],carControlStart=Infinity;
+let page='energiecentrale',online=false,loaded=false,polling=false,config,initialized=false,resizeFrame=0,resumeAt=0,toastTimer,carControlStart=Infinity;
 const safe=v=>String(v??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const valid=e=>e&&e.state!==''&&!['unknown','unavailable'].includes(e.state);
 function display(id){const e=state[id];return valid(e)?e.state+(e.attributes?.unit_of_measurement?' '+e.attributes.unit_of_measurement:''):'—'}
@@ -113,131 +113,114 @@ function buildBattery(){
  const grid=el('div','three');p.append(grid);for(const col of config.powerCards)for(const card of col.cards)entityCard(grid,card)
 }
 function setText(node,value){const next=String(value);if(node.textContent!==next)node.textContent=next}
-function carValue(parent,id,tag='strong',className='',format=display){
- const node=text(parent,tag,'—',className);controls.push(()=>setText(node,format(id)));return node
-}
-function carAction(parent,label,id,className='',accessible=label){
- const node=btn(parent,label,()=>service('button','press',{entity_id:id}));
- node.classList.add('astra-action');if(className)node.classList.add(className);
- node.setAttribute('aria-label',accessible);node.title=accessible;
- controls.push(()=>{node.disabled=!online||!valid(state[id])});return node
-}
-function percent(id){const e=state[id],v=Number(e?.state);return valid(e)&&Number.isFinite(v)&&v>=0&&v<=100?v:null}
-function pctText(id){const v=percent(id);return v===null?'— %':v.toLocaleString('nl-NL',{maximumFractionDigits:1})+'%'}
-function kmText(id){const e=state[id],v=Number(e?.state);return valid(e)&&Number.isFinite(v)?v.toLocaleString('nl-NL',{minimumFractionDigits:2,maximumFractionDigits:2})+' km':'— km'}
-function pctColor(v){return v===null?'#9ca8af':v<20?'#ff3b3b':v<50?'#ffa52d':v<75?'#ffd35b':'#32dc79'}
-function carCard(parent,cls=''){const c=el('div','astra-card'+(cls?' '+cls:''));parent.append(c);return c}
-function carGauge(parent,id,label){
- const c=carCard(parent,'astra-gauge'),arc=el('div','astra-arc');c.append(arc);
- const val=carValue(arc,id,'strong','astra-gauge-value',pctText);
- text(c,'div',label,'astra-gauge-label');
- controls.push(()=>{const v=percent(id),angle=(v??0)*1.8,color=pctColor(v);
-   const p=angle+'deg';if(arc.style.getPropertyValue('--gauge-angle')!==p)arc.style.setProperty('--gauge-angle',p);
-   if(arc.style.getPropertyValue('--gauge-color')!==color)arc.style.setProperty('--gauge-color',color);
- });
- c.onclick=()=>info(id);c.tabIndex=0;c.setAttribute('role','button');c.setAttribute('aria-label',label);
- c.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();info(id)}};
- return val
-}
-function carStatus(id){
- const e=state[id];if(!valid(e))return '—';
- if(id.endsWith('_batterij_aan_het_laden'))return e.state==='on'?'Aan het opladen':e.state==='off'?'Niet aan het opladen':display(id);
- if(id.endsWith('_deuren'))return e.state==='off'?'Vergrendeld':e.state==='on'?'Ontgrendeld':display(id);
- if(id.endsWith('_motor'))return e.state==='on'?'Aan':e.state==='off'?'Uit':display(id);
- return display(id)
-}
-function withDeadline(work,ms,label){
- let timer;
- return Promise.race([Promise.resolve().then(work),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(label)),ms)})]).finally(()=>clearTimeout(timer))
-}
-async function resolveCarBackground(grid,ha){
- const media=config.car.background?.image?.media_content_id;if(!ha||!media)return;
- try{
-  const result=await withDeadline(()=>ha.hass.callWS({type:'media_source/resolve_media',media_content_id:media}),4000,'Achtergrond niet opgelost');
-  if(typeof result?.url==='string'&&result.url.startsWith('/')&&!result.url.startsWith('//'))grid.style.backgroundImage='url('+JSON.stringify(result.url)+')';
- }catch(e){console.debug('Astra: bestaande achtergrond behouden',e.message)}
-}
-async function tryNativeCarMap(slot,ha,mapCfg){
- // Maps are optional native enhancements. Their asynchronous loading never
- // blocks the car display or removes the working HA map link.
- if(!ha||!mapCfg||typeof ha.win.loadCardHelpers!=='function')return;
- let card=null;
- try{
-  const helpers=await withDeadline(()=>ha.win.loadCardHelpers(),4000,'HA-kaarthelper reageert niet');
-  if(typeof helpers?.createCardElement!=='function')throw Error('HA-kaarthelper ontbreekt');
-  card=helpers.createCardElement(mapCfg);
-  if(!card||card.tagName?.toLowerCase()!=='hui-map-card')throw Error('HA-kaart niet beschikbaar');
-  card.hass=ha.root.hass;slot.append(card);
-  if(card.updateComplete)await withDeadline(()=>card.updateComplete,4000,'Kaart is nog niet geladen');
-  // Do not register an error or never-upgraded card as a live map.
-  if(!card.shadowRoot&&!card.querySelector('ha-card'))throw Error('Kaart niet gerenderd');
-  carNative.push(card);
- }catch(e){
-  card?.remove();console.debug('Astra: kaartlink behouden',e.message)
- }
-}
 function buildCar(){
- // Construct our own controls immediately. HA custom-card promises can hang,
- // particularly in Ingress when their parent frontend has not loaded Lovelace.
- if($('laadpaal').children.length)return;
- const grid=el('div','car-grid astra-grid');const bg=config.car.background?.image?.metadata?.thumbnail;
- if(bg)grid.style.backgroundImage='url('+JSON.stringify(bg.replace(/256x256$/,'original'))+')';
- $('laadpaal').append(grid);
+ const parent=$('laadpaal');if(parent.children.length){parent.fitCar?.();return}
  carControlStart=controls.length;
- const columns=[0,1,2,3].map(()=>{const c=el('div','car-col');grid.append(c);return c});
- const prefix='vxkf3dgxtp1078989_';
- const s=id=>'sensor.'+prefix+id,b=id=>'button.'+prefix+id,bin=id=>'binary_sensor.'+prefix+id;
- const cabin=carCard(columns[0],'astra-cabin');
- text(cabin,'div','BINNENTEMPERATUUR','astra-kicker');carValue(cabin,s('luchttemperatuur'),'strong','astra-temperature');
- const dash=el('img','astra-dash');dash.alt='Astra dashboard';dash.src='/local/Astra/dash_uit.png';cabin.append(dash);
- const climate=el('div','astra-climate');cabin.append(climate);
- carAction(climate,'♨ ❄',b('start_voorconditioneren'),'astra-climate-start','Voorconditioneren starten');
- const fan=text(climate,'span','✣','astra-fan');fan.setAttribute('aria-label','Ventilator');
- carAction(climate,'⊘',b('stop_voorconditioneren'),'astra-climate-stop','Voorconditioneren stoppen');
- controls.push(()=>{const running=state[bin('voorconditioneren')]?.state==='on';
-  const src='/local/Astra/dash_'+(running?'aan':'uit')+'.png';if(dash.getAttribute('src')!==src)dash.src=src;
-  fan.classList.toggle('running',running)
+ const scroll=el('div','ev-scroll'),stage=el('div','ev-stage');parent.append(scroll);scroll.append(stage);
+ const resize=()=>{stage.style.fontSize=stage.clientWidth/1672*16+'px'};
+ if(typeof ResizeObserver==='function'){const observer=new ResizeObserver(resize);observer.observe(stage);stage.observer=observer}
+ else window.addEventListener('resize',resize);
+ parent.fitCar=resize;resize();
+ const prefix='vxkf3dgxtp1078989_',car=(id,domain='sensor')=>domain+'.'+prefix+id;
+ const sw='switch.abl_emh1_abl_laadpaal_ingeschakeld',current='number.abl_emh1_abl_maximale_laadstroom',status='sensor.abl_emh1_1w1108_laadstatus';
+ const place=(node,x,y,w,h,size=20)=>{
+  Object.assign(node.style,{left:x/1672*100+'%',top:y/941*100+'%',width:w/1672*100+'%',height:h/941*100+'%',fontSize:size/16+'em'});return node
+ };
+ const layer=(cls,...args)=>{const a=el('div','ev-field '+cls);stage.append(a);return place(a,...args)};
+ const field=(id,cls,...pos)=>{
+  const a=layer(cls,...pos);
+  if(id){a.setAttribute('role','button');a.tabIndex=0;a.onclick=()=>info(id);a.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();info(id)}}}
+  return a
+ };
+ const num=id=>valid(state[id])&&Number.isFinite(Number(state[id].state))?Number(state[id].state):null;
+ const fmt=(n,d=0)=>n==null?'—':n.toLocaleString('nl-NL',{minimumFractionDigits:d,maximumFractionDigits:d});
+ const reading=(id,cls,unit,d,...pos)=>{const node=field(id,cls,...pos);controls.push(()=>setText(node,fmt(num(id),d)+unit));return node};
+ const watts=id=>{const v=num(id);if(v==null||v<0)return null;return v*(String(state[id].attributes?.unit_of_measurement).toLowerCase()==='kw'?1000:1)};
+ reading(car('batterij'),'green','%',0,202,165,152,48,41);
+ reading(car('brandstof'),'gold','%',0,466,165,142,48,41);
+ reading(car('kilometerstand'),'cyan',' km',2,737,166,218,46,27);
+ reading(car('bereik'),'cyan',' km',0,178,742,249,42,36);
+ reading(car('brandstof_bereik'),'gold',' km',0,582,742,239,42,36);
+ reading(car('luchttemperatuur'),'cyan',' °C',1,972,742,236,42,36);
+ const outside=layer('top cyan',1127,28,101,33,28),tomorrow=layer('top cyan',1318,28,116,33,28);
+ const icon=layer('top',1244,7,67,55),clock=layer('top amber',1464,7,197,54,42);
+ const clockFmt=new Intl.DateTimeFormat('nl-NL',{timeZone:hass.config.time_zone,hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+ const badge=field(status,'ev-badge',652,7,332,56,26);
+ const power=field(status,'green',1047,165,182,48,38);
+ const phases=[155,206,257].map(y=>layer('ev-phase',1379,y+6,178,34,26));
+ const led=layer('ev-led',1114,307,17,45);layer('ev-dot',1014,136,29,28);
+ for(const x of [379,989])layer('ev-flow',x,626,307,21);
+ const doors=car('deuren','binary_sensor'),doorText=field(doors,'ev-door',1323,712,271,65,21);
+ const shield=layer('ev-shield',1251,710,72,72);
+ const amp=field(current,'ev-amp cyan',1464,336,108,46,29);
+ const sliderBox=layer('ev-slider',1289,382,290,39);
+ const slider=el('input');slider.type='range';slider.setAttribute('aria-label','Maximale laadstroom in ampère');sliderBox.append(slider);
+ let editing=false,sending=false;
+ slider.onpointerdown=()=>editing=true;
+ slider.onpointerup=()=>{editing=false};
+ slider.onpointercancel=slider.onblur=()=>{editing=false;refreshControls()};
+ const paintSlider=()=>{slider.style.setProperty('--pos',(Number(slider.value)-Number(slider.min))/(Number(slider.max)-Number(slider.min))*100+'%')};
+ slider.oninput=()=>{editing=true;paintSlider();setText(amp,fmt(Number(slider.value),Number(slider.step)<1?1:0)+' A')};
+ slider.onchange=async()=>{editing=false;sending=true;slider.disabled=true;try{await service('number','set_value',{entity_id:current,value:Number(slider.value)})}catch(e){notice(e.message)}finally{sending=false;refreshControls()}};
+ const toggle=place(switchControl(stage,sw),1294,448,278,59,25);toggle.classList.add('ev-toggle');
+ const action=(label,id,x,w)=>{
+  const button=place(btn(stage,'',()=>service('button','press',{entity_id:car(id,'button')})),x,838,w,73);
+  button.classList.add('ev-hit');button.title=label;button.setAttribute('aria-label',label);
+  controls.push(()=>{const e=state[car(id,'button')];button.disabled=!online||!e||e.state==='unavailable'});
+  return button
+ };
+ const start=action('Voorverwarmen','start_voorconditioneren',50,272);
+ action('Voorverwarmen stoppen','stop_voorconditioneren',337,193);
+ action('Vergrendelen','deuren_vergrendelen',543,241);
+ action('Ontgrendelen','deuren_ontgrendelen',798,240);
+ const link=(label,fn,x,w)=>{const button=place(btn(stage,'',fn),x,838,w,73);button.classList.add('ev-hit');button.title=label;button.setAttribute('aria-label',label)};
+ link('Voertuiglocatie',()=>{
+  const id=car('voertuig','device_tracker');
+  if(parentHA()?.hass.states[id]){info(id);return}
+  $('dialog-title').textContent='Voertuiglocatie';
+  const content=$('dialog-content');content.replaceChildren();text(content,'p',display(id));
+  const map=text(content,'a','Home Assistant-kaart openen');map.href='/map';map.target='_blank';map.rel='noopener';map.style.color='#80ddff';
+  $('dialog').showModal()
+ },1052,262);
+ link('Energiecentrale',()=>switchPage('energiecentrale'),1367,256);
+ const extra=(label,fn,x,y,w,h)=>{const a=place(btn(stage,'',fn),x,y,w,h);a.classList.add('ev-hit');a.setAttribute('aria-label',label);a.title=label};
+ extra('Astra en laadpaal – details',()=>{ 
+  $('dialog-title').textContent='Opel Astra Hybrid · ABL eMH1';
+  const content=$('dialog-content');content.replaceChildren();
+  for(const [id,title] of [[status,'Laadstatus'],['sensor.abl_emh1_abl_schakelstatus','Schakelstatus'],['sensor.abl_emh1_abl_ingestelde_stroomlimiet','Stroomlimiet'],[car('motor','binary_sensor'),'Motor'],[car('temperatuur'),'Buitentemperatuur'],[car('voorconditioneren','binary_sensor'),'Voorconditioneren']]){
+   const row=el('div','entity-row');content.append(row);text(row,'span',title);text(row,'b',display(id))
+  }
+  const wake=car('wakker_worden','button');const button=btn(content,'Auto wakker maken',()=>service('button','press',{entity_id:wake}));button.disabled=!online||!state[wake]||state[wake].state==='unavailable';
+  $('dialog').showModal()
+ },157,251,786,349);
+ let lastIcon='';
+ controls.push(()=>{
+  let weather={outside:null,high:null,icon:''};try{weather=draw.carWeather.call(views.overview.root,state,hass)}catch(e){console.debug('Weer niet beschikbaar',e.message)}
+  setText(clock,clockFmt.format(new Date()));setText(outside,fmt(weather.outside,1)+' °C');setText(tomorrow,fmt(weather.high,1)+' °C');
+  if(weather.icon!==lastIcon){icon.innerHTML=weather.icon;lastIcon=weather.icon}
+  const attrs=[1,2,3].map(i=>state['sensor.energie_balans_fase_'+i+'_status']?.attributes);
+  const values=phases.map((node,i)=>{
+   const id=attrs.find(a=>a?.p1_fase==='L'+(i+1))?.laadpaalmeter_fase;
+   const v=watts(id);setText(node,fmt(v)+' W');node.classList.toggle('green',v>20);return v
+  });
+  const w=watts(state['sensor.energie_balans_softwareversie']?.attributes?.laadpaalmeter||'sensor.elektrameter_laadpaal_elektrameter_actief_vermogen_2')??(values.every(v=>v!==null)?values.reduce((a,b)=>a+b,0):null);
+  setText(power,fmt(w===null?null:w/1000,2)+' kW');
+  const charging=online&&w!==null&&w>20;
+  stage.classList.toggle('charging',charging);led.classList.toggle('lit',online&&state[sw]?.state==='on');
+  setText(badge,!online?'Geen verbinding':charging?'Auto aan het laden':w===null&&state[sw]?.state!=='off'?'Vermogen onbekend':state[sw]?.state==='off'?'Laadpaal uit':state[sw]?.state==='on'?'Laadpaal aan':'Status onbekend');
+  const lock=state[doors]?.state;
+  setText(doorText,lock==='off'?'Deuren vergrendeld':lock==='on'?'Deuren ontgrendeld':'Deurstatus onbekend');
+  shield.classList.toggle('secure',lock==='off');setText(shield,lock==='off'?'':lock==='on'?'🔓':'?');
+  start.classList.toggle('active',state[car('voorconditioneren','binary_sensor')]?.state==='on');
+  const a=state[current]?.attributes||{},lo=Number(a.min),hi=Number(a.max),step=Number(a.step),v=num(current);
+  const ok=online&&[lo,hi,step,v].every(Number.isFinite)&&hi>lo&&step>0&&v>=lo&&v<=hi;
+  slider.disabled=!ok||sending;
+  if(!editing&&!sending){
+   setText(amp,fmt(v,step<1?1:0)+' A');
+   if(ok){slider.min=lo;slider.max=hi;slider.step=step;slider.value=v;paintSlider()}
+  }
  });
- const charge=carCard(columns[0],'astra-charge');
- text(charge,'h2','Laadpaal ABL eMH1');
- const power=switchControl(charge,'switch.abl_emh1_abl_laadpaal_ingeschakeld');power.classList.add('astra-charge-switch');
- const max=numberControl(charge,'number.abl_emh1_abl_maximale_laadstroom','Max. laadstroom');max.classList.add('astra-range');
- for(const [id,label] of [['sensor.abl_emh1_1w1108_laadstatus','Laadstatus'],['sensor.abl_emh1_abl_schakelstatus','Schakelstatus'],['sensor.abl_emh1_abl_ingestelde_stroomlimiet','Ingestelde stroomlimiet']]){
-  const row=el('div','astra-row');charge.append(row);text(row,'span',label);carValue(row,id,'b')
- }
- const summary=carCard(columns[1],'astra-summary');text(summary,'h2','🚗 Opel Astra Hybrid');
- const kmRow=el('div');summary.append(kmRow);text(kmRow,'b','Kilometerstand: ');carValue(kmRow,s('kilometerstand'),'span','',kmText);
- const gauges=el('div','astra-gauges');columns[1].append(gauges);carGauge(gauges,s('batterij'),'Batterij');carGauge(gauges,s('brandstof'),'Brandstof');
- const details=carCard(columns[1],'astra-details');
- for(const [id,label,icon] of [[s('bereik'),'Elektrisch bereik','↝'],[s('brandstof_bereik'),'Brandstof bereik','↝'],[bin('batterij_aan_het_laden'),'Aan het laden','▣'],[bin('deuren'),'Deuren vergrendeld','▣'],[bin('motor'),'Motor actief','⏻'],[s('temperatuur'),'Buitentemperatuur','♨']]){
-  const row=el('div','astra-row');details.append(row);const title=el('span','astra-row-title');row.append(title);text(title,'span',icon,'astra-row-icon');text(title,'span',label);title.onclick=()=>info(id);carValue(row,id,'b','',carStatus)
- }
- const wake=el('div','astra-row');details.append(wake);text(wake,'span','Wakker worden');carAction(wake,'Indrukken',b('wakker_worden'));
- const location=carCard(columns[1],'astra-location');const tracker='device_tracker.'+prefix+'voertuig';
- text(location,'h2','Voertuiglocatie');const mapSlot=el('div','astra-map-slot');location.append(mapSlot);
- const locationRow=el('div','astra-row');location.append(locationRow);carValue(locationRow,tracker,'span');const mapLink=text(locationRow,'a','Kaart openen');mapLink.href='/map';mapLink.target='_blank';mapLink.rel='noopener';
- const vehicle=carCard(columns[2],'astra-vehicle');
- const kmLabel=text(vehicle,'div','KILOMETERSTAND','astra-kicker');kmLabel.onclick=()=>info(s('kilometerstand'));
- const kmValue=carValue(vehicle,s('kilometerstand'),'strong','astra-km',kmText);kmValue.onclick=()=>info(s('kilometerstand'));
- const picture=el('img','astra-picture');picture.alt='Opel Astra Hybrid';
- const pictureCfg=config.car.sections?.[2]?.cards?.find(c=>c.type==='picture-elements');
- if(typeof pictureCfg?.image==='string')picture.src=pictureCfg.image;vehicle.append(picture);
- const levels=el('div','astra-levels');vehicle.append(levels);
- for(const [id,label,icon] of [[s('batterij'),'Batterij','▮'],[s('brandstof'),'Brandstof','⛽']]){
-  const level=el('div','astra-level');levels.append(level);text(level,'div',icon,'astra-level-icon');carValue(level,id,'strong','',pctText);level.title=label;level.onclick=()=>info(id);
-  controls.push(()=>{level.style.color=pctColor(percent(id))})
- }
- const locks=el('div','astra-locks');vehicle.append(locks);
- carAction(locks,'🔒',b('deuren_vergrendelen'),'astra-lock','Deuren vergrendelen');
- const lockState=text(locks,'span','—','astra-lock-state');
- controls.push(()=>{const st=state[bin('deuren')]?.state;setText(lockState,st==='off'?'Vergrendeld':st==='on'?'Ontgrendeld':'Onbekend');lockState.classList.toggle('locked',st==='off');lockState.classList.toggle('unlocked',st==='on')});
- carAction(locks,'🔓',b('deuren_ontgrendelen'),'astra-unlock','Deuren ontgrendelen');
- text(columns[3],'div','ABL eMH1','astra-side-label');
- const ha=parentHA();const mapCfg=config.car.sections?.[1]?.cards?.[0]?.cards?.find(c=>c.type==='map');
- // Only these optional tasks access the parent HA frontend; they cannot block rendering.
- void resolveCarBackground(grid,ha);
- void tryNativeCarMap(mapSlot,ha,mapCfg);
- refreshControls();
+ refreshControls()
 }
 function refreshControls(){
  if(page!=='accubediening'&&page!=='laadpaal')return;
@@ -248,7 +231,6 @@ function render(){
  if(!initialized||!loaded||document.hidden||activePointers.size||Date.now()<resumeAt)return;
  const names=page==='energiecentrale'?['overview']:page==='accubediening'?['battery','batteryDetails']:page==='technische-details'?['technicalHeader','technical']:[];
  for(const name of names){const root=views[name].root;try{patchMarkup(root,draw[name].call(root,state,hass))}catch(e){console.error(name,e);notice('Weergave niet bijgewerkt')}}
- if(page==='laadpaal'&&carNative.length){const ha=parentHA();if(ha)for(const c of carNative){try{if(c.hass!==ha.hass)c.hass=ha.hass}catch(e){console.debug('Kaartupdate niet beschikbaar',e.message)}}}
  refreshControls()
 }
 function switchPage(value){
@@ -256,7 +238,7 @@ function switchPage(value){
  for(const id of ['energiecentrale','accubediening','laadpaal','technische-details'])$(id).hidden=id!==page;
  for(const b of document.querySelectorAll('nav button')){if(b.dataset.page===page)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}
  for(const v of Object.values(views))suspendAnimations(v.root,v.host.closest('section')?.hidden===true);
- if(value==='laadpaal')buildCar();
+ if(value==='laadpaal'){buildCar();refreshControls()}
  render()
 }
 window.addEventListener('energy-nav',e=>switchPage(e.detail));for(const b of document.querySelectorAll('nav button'))b.onclick=()=>switchPage(b.dataset.page);

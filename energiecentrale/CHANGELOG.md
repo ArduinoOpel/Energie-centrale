@@ -1,3 +1,11 @@
+# 1.0.4
+
+- Laadpaalcentrale als subpagina met de goedgekeurde Astra-illustratie. De auto en kabel zijn vaste onderdelen van het beeld.
+- Live waarden en bediening voor de ABL eMH1, Astra, fasen, klok en weersverwachting. De energiestroom wordt actief bij een gemeten vermogen boven 20 W. Het lampje volgt de schakelaar.
+- Tik op de Astra voor extra informatie en de functie om de auto wakker te maken. De knop Voertuiglocatie opent de tracker in HA of de kaartlink.
+- De brede weergave kan horizontaal worden verschoven bij een venster smaller dan 960 pixels. De vaste achtergrond blijft staan bij meetupdates.
+- Gecontroleerd met gesimuleerde entiteiten. Geen live opdrachten naar de auto of laadpaal uitgevoerd.
+
 # 1.0.3
 
 - De Laadpaal/Astra-pagina bouwt de volledige hoofdweergave en bediening rechtstreeks in de app op. De HA-kaarthelper kan niet meer de hele pagina blokkeren.

@@ -1,62 +1,17 @@
-ENERGIECENTRALE 1.0.3 — Home Assistant-app/add-on (Intel NUC / amd64)
-Gebaseerd op Energiecentrale_3D_1.0.14.yaml.
+ENERGIECENTRALE 1.0.4 — Home Assistant-app voor amd64
 
-INSTALLATIE
-1. Pak de ZIP uit en kopieer de map energiecentrale naar de lokale
-   Home Assistant-appmap, bijvoorbeeld via de Samba-share addons.
-   Het pad is /addons/energiecentrale/config.yaml.
-2. Open Instellingen > Apps > App-winkel, herlaad de winkel.
-3. Installeer Energiecentrale onder de lokale apps. Start de app, zet
-   Start bij opstarten en Toon in zijbalk aan.
-4. Open de Energiecentrale in de zijbalk. Controleer de 4 pagina's:
-   Energiecentrale, Accubediening, Laadpaal, Technische details.
-5. Laat het oorspronkelijke YAML-dashboard voorlopig staan als terugval.
-   De meegeleverde YAML is een bronkopie, geen vereiste voor de app.
-6. Laat Energie_balans, Enphase, Modbus, MQTT en PSA/ABL-integraties draaien.
-   Deze app regelt niets zelf; hij gebruikt uitsluitend de bestaande
-   HA-entiteiten, de energie_balans.accu_bedrijf-service en bekende
-   laadpaal-/Astra-/nummerbedieningen.
+GitHub-update
+Pak de ZIP uit en upload de map energiecentrale in de hoofdmap van je repository op main.
+Laat repository.yaml in de hoofdmap staan. Controleer dat energiecentrale/config.yaml versie 1.0.4 vermeldt.
+Ververs de app-winkel, werk de bestaande GitHub-app bij en heropen de pagina.
+Voor een lokale installatie plaats je de map in /addons/energiecentrale en werk je de lokale app bij.
+De ZIP bevat de bestaande persoonlijke HA-entiteiten. Controleer deze voor openbare publicatie.
 
-PRESTATIES
-- De SVG schaalt in CSS mee met het beschikbare vlak. De scrollbar kan geen breedtefeedback meer veroorzaken.
-- Scrollen blijft beschikbaar, inclusief de mobiele pagina en accubediening.
-- De vaste 3D-achtergrond, leidingen en koppelingen worden niet elke seconde opnieuw opgebouwd of doorzocht.
-- Vaste afbeeldingsbestanden worden door de browser gecachet.
-- Bij een wisseling tussen mobiel en desktop wordt de bijbehorende indeling opgebouwd.
-- Originele 3D-SVG, afbeeldingen, kleuren, tekst, licht en stroming.
-- Identieke SVG/HTML-elementen blijven staan bij de live verversing.
-- Alleen veranderde DOM-eigenschappen worden aangepast. Ongewijzigde
-  SMIL-animaties lopen door in plaats van telkens te worden vervangen.
-- Afbeeldingen als lokale assets in plaats van grote base64-strings.
-- Eén live statusopvraag per seconde, gedeeld tussen geopende browsers.
-- Verborgen pagina's worden niet opnieuw getekend; SVG-animaties worden gepauzeerd.
-- Geen aparte kwaliteitsmodus of verlaging van resolutie.
-- De actuele batterijmodus, statussen en regelaars blijven bij HA/Energie_balans.
-- Accubediening volgt de bestaande sortering op accunaam; sliders en de vier
-  bedrijfsmodi blijven beschikbaar. Waarden worden tegen HA-grenzen gecontroleerd.
-- Weersvoorspelling en P1-dagbaseline gebruiken HA en dezelfde berekening.
-- De Laadpaal/Astra-pagina wordt zelfstandig opgebouwd met dezelfde HA-entiteiten,
-  de bestaande achtergrond en auto-afbeeldingen. De lokale kaarten volgen de
-  oorspronkelijke indeling, met gauges, kilometerstand en bediening.
-- Alleen de originele kaartweergave wordt optioneel via de HA-kaarthelper
-  geladen (met tijdlimieten); bij een fout blijft de HA-kaartlink zichtbaar.
-- Klikbare meetwaarden openen het HA-meer-info-venster indien beschikbaar.
-  Anders toont de add-on de betreffende entiteit en numerieke historie.
-
-CONTROLE
-- De Astra-hoofdweergave en bediening zijn gesimuleerd met vastgelopen HA-kaarthelper en achtergrondaanvraag; de pagina blijft zichtbaar en de kaartlink blijft beschikbaar.
-- Laadpaal-, stroomlimiet-, klimaat- en deurcommando’s zijn in de test via een gesimuleerde API gecontroleerd.
-- Layouttest met gesimuleerde wisselende scrollbarbreedtes en desktop-/telefoonvensters.
-- De SVG-uitvoer van 1.0.0 en 1.0.1 is vergeleken met gesimuleerde live metingen en lichtstatussen voor desktop en mobiel: grafisch identiek.
-- De vaste SVG-nodes blijven in de DOM-simulatie behouden bij live updates.
-- Javascript- en Python-syntaxis gecontroleerd.
-- Originele templates getest met ontbrekende en gesimuleerde sensorwaarden,
-  desktop- en telefoonformaten.
-- DOM-patcher getest op behoud van node-identiteit, afbeelding, lopende
-  animatie en correcte vervanging bij gewijzigde richting.
-- HTTP-routes, ingangscontrole en energie_balans/nummer/laadpaal/autobediening
-  met gesimuleerde HA API getest.
-- In deze ontwikkelomgeving ontbreekt een werkende browserbinary; geen
-  visuele browsercontrole op de echte HA- of Android-installatie.
-- Meet in de praktijk het effect op het woonkamerscherm, met dezelfde
-  grafische kwaliteit. Er is geen gemeten snelheidswinst geclaimd.
+Kies Laadpaal in de navigatie of via het 3D-overzicht. Tik op de auto voor extra gegevens en de wekknop.
+De vier onderste bedieningsknoppen werken met de bestaande Astra-knopentiteiten.
+Stop beëindigt de voorconditionering. De rechter schakelaar bedient de laadpaal.
+De laadstroom volgt minimum, maximum en stapgrootte uit Home Assistant.
+De fasekoppelingen komen uit Energie_balans. Ontbrekende metingen verschijnen als —.
+De kabel blijft als illustratie in beeld. De pijlbeweging en laadstatus volgen het gemeten vermogen (>20 W).
+Op een smal scherm kun je horizontaal schuiven. De oude YAML is niet nodig voor deze app.
+De app vereist de bestaande HA-integraties en wijzigt de accuregeling niet.
