@@ -324,7 +324,7 @@ function render(){
 function switchPage(value){
  if(!['energiecentrale','accubediening','laadpaal','technische-details'].includes(value))return;page=value;setText($('page-status'),'');$('page-status').classList.remove('ok');
  for(const id of ['energiecentrale','accubediening','laadpaal','technische-details'])$(id).hidden=id!==page;
- for(const b of document.querySelectorAll('nav button')){if(b.dataset.page===page)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}
+ 
  for(const v of Object.values(views))suspendAnimations(v.root,v.host.closest('section')?.hidden===true);
  rooms[value]?.resize();
  if(value==='laadpaal'){buildCar();refreshControls()}
@@ -332,7 +332,7 @@ function switchPage(value){
  window.scrollTo(0,0)
  render()
 }
-window.addEventListener('energy-nav',e=>switchPage(e.detail));for(const b of document.querySelectorAll('nav button'))b.onclick=()=>switchPage(b.dataset.page);
+window.addEventListener('energy-nav',e=>switchPage(e.detail));
 document.addEventListener('pointerdown',e=>{if(e.composedPath().some(x=>x?.classList?.contains('scroll')))activePointers.add(e.pointerId)},{capture:true,passive:true});
 for(const event of ['pointerup','pointercancel'])document.addEventListener(event,e=>{if(activePointers.delete(e.pointerId))resumeAt=Date.now()+180},{capture:true,passive:true});
 window.addEventListener('blur',()=>activePointers.clear());

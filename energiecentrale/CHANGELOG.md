@@ -1,3 +1,9 @@
+# 1.0.8
+
+- De losse navigatiebalk boven het dashboard is verwijderd op alle vier de pagina’s.
+- Gebruik de bestaande dashboardknoppen en het huislogo om te navigeren.
+- Paginaspecifieke status en verbindingsproblemen worden onderaan weergegeven.
+
 # 1.0.7
 
 - Eén gedeelde bovenbalk voor Energiecentrale, Accubediening, Laadpaal en Technische details, met het huislogo, ENERGIECENTRALE, de actuele energiestatus, het weer en de klok.
