@@ -122,3 +122,5 @@ html{overflow-y:auto;scrollbar-gutter:stable}
 .overview-mode-select{width:100%;min-width:0;min-height:clamp(25px,1.8vw,33px);border:1px solid #6f9bb2;border-radius:6px;padding:2px 6px;background:#0a2637;color:#e9f8ff;font:600 1em Arial,sans-serif;cursor:pointer}
 .overview-mode-select:disabled{opacity:.55}
 @media (max-width:799px) and (orientation:portrait),(max-width:559px){.overview-accu-control{top:37%;bottom:auto;width:30.8%;font-size:clamp(9px,2.1vw,12px);padding:4px;gap:2px}.overview-accu-control[data-rank="0"]{left:2.5%}.overview-accu-control[data-rank="1"]{left:34.38%}.overview-accu-control[data-rank="2"]{left:66.25%}}
+
+.overview-accu-control input[type=range]:disabled{opacity:.42;cursor:not-allowed}

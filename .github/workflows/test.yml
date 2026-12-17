@@ -19,3 +19,5 @@ jobs:
       - run: for f in energiecentrale/web/app.js energiecentrale/web/drawing.js; do node --input-type=module --check < "$f"; done
 
       - run: node tests/test_overview_layout.mjs
+
+      - run: node tests/test_overview_power.mjs

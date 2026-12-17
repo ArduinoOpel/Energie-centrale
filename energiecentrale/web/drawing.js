@@ -140,8 +140,8 @@ const viewportWidth=typeof window!=='undefined'&&Number.isFinite(window.innerWid
 const viewportHeight=typeof window!=='undefined'&&Number.isFinite(window.innerHeight)?window.innerHeight:941;
 const portrait=viewportWidth<800&&(viewportHeight>viewportWidth||viewportWidth<560);
 // Reserve enough physical space for the native touch controls below each battery.
-const landscapeExtra=Math.max(130,Math.ceil(Math.max(145,Math.min(210,viewportWidth*.13+18))*1672/Math.max(560,viewportWidth))-104);
-const portraitExtra=Math.max(155,Math.ceil(170*480/Math.max(280,viewportWidth))-83);
+const landscapeExtra=Math.max(85,Math.ceil(Math.max(110,Math.min(170,viewportWidth*.10+18))*1672/Math.max(560,viewportWidth))-104);
+const portraitExtra=Math.max(105,Math.ceil(132*480/Math.max(280,viewportWidth))-83);
 const hits=[];
 const hit=(x,y,w,h,kind,value)=>{if(value)hits.push({x,y:y>=740?y+landscapeExtra:y,w,h,kind,value,header:false});return '';};
 const hitSvg=(isHeader=false)=>hits.filter(h=>h.header===isHeader).map(h=>`<rect x="${h.x}" y="${h.y}" width="${h.w}" height="${h.h}" rx="7" fill="#ffffff" fill-opacity="0.001" stroke="none" data-energy-kind="${h.kind}" data-energy-value="${esc(h.value)}" style="cursor:pointer;pointer-events:all;touch-action:manipulation" role="button" aria-label="${esc(h.value)}"/>`).join('');

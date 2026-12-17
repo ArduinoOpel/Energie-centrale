@@ -1,3 +1,7 @@
+## 2.0.6
+- Eén dynamische vermogensschuif per accu op het 3D-overzicht, volgt de bevestigde laad- of ontlaadmodus. In Auto en Stand-by is de schuif uitgeschakeld.
+- Onderste meetrij en navigatie sluiten weer compact aan.
+
 ## 2.0.5
 - Bediening onder de accu-afbeeldingen geplaatst, met extra verticale ruimte boven de meetwaarden. Werkt ook in portretweergave.
 - Schuifregelaars blijven boven het keuzemenu. Onderste meetrij en aanraakzones verschuiven mee.

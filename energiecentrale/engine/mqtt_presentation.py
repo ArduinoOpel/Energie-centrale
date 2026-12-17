@@ -3,7 +3,7 @@ import re
 from .configuration import configured_phase
 from .settings import SETTINGS
 
-VERSION="2.0.5"
+VERSION="2.0.6"
 LABELS={
     "dag_geladen":"Vandaag geladen (externe meter)", "dag_ontladen":"Vandaag ontladen (externe meter)", "zonnepanelen_dag":"Vandaag opgewekt",
     "accunaam":"Accunaam", "status":"Regelstatus", "auto":"Automatisch bedrijf",

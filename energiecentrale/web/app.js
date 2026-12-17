@@ -1,3 +1,4 @@
+import {confirmedMode,manualSelection,sliderCommand} from './overview_power.js';
 import * as draw from './drawing.js';
 import {patchMarkup,suspendAnimations} from './patch.js';
 const $=id=>document.getElementById(id);
@@ -80,24 +81,58 @@ function buildOverviewControls(){
   const title=text(card,'b','Accu '+i,'overview-accu-title');
   const metrics=el('div','overview-accu-metrics');card.append(metrics);
   const soc=text(metrics,'strong','— %'),power=text(metrics,'span','— kW');
-  numberControl(card,'number.'+suffix+'_manual_charge_power','Laden',true,true,overviewUpdates);
-  numberControl(card,'number.'+suffix+'_manual_discharge_power','Ontladen',true,true,overviewUpdates);
+  const sliderRow=el('label','eb-manual-row');
+  const label=text(sliderRow,'span','Vermogen');
+  const slider=el('input');slider.type='range';slider.min='50';slider.max='2500';slider.step='50';slider.value='50';
+  slider.setAttribute('aria-label','Handmatig vermogen accu '+i);
+  const output=el('output');output.textContent='— W';sliderRow.append(slider,output);card.append(sliderRow);
   const select=el('select','overview-mode-select');select.setAttribute('aria-label','Bedrijfsmodus accu '+i);
-  for(const [value,label] of [['auto','Auto'],['charge','Laden'],['discharge','Ontladen'],['standby','Stand-by']]){
-   const option=text(select,'option',label);option.value=value;
+  const unknown=text(select,'option','—');unknown.value='';unknown.disabled=true;
+  for(const [value,title] of [['auto','Auto'],['charge','Laden'],['discharge','Ontladen'],['standby','Stand-by']]){
+   const option=text(select,'option',title);option.value=value;
   }
   card.append(select);
-  let pending=false;
-  select.addEventListener('change',async()=>{
-   const value=select.value;pending=true;select.disabled=true;
-   try{await service('energie_balans','accu_bedrijf',{accu:i,modus:value})}catch(e){notice(e.message||'Opdracht niet bevestigd')}finally{pending=false;updateMode()}
-  });
-  function updateMode(){
-   const auto=state['binary_sensor.'+suffix+'_auto'],rs=state['switch.'+suffix+'_rs485_control_mode'],forced=state['select.'+suffix+'_force_mode'],mode=state['select.'+suffix+'_modus'];
-   const current=valid(mode)?mode.state:auto?.state==='on'?'auto':forced?.state;
-   select.disabled=pending||!online||!valid(auto)||!valid(rs)||!valid(forced);
-   if(!pending&&current&&Array.from(select.options).some(o=>o.value===current))select.value=current;
+  let modePending=false,powerPending=false,editingId=null,cancelledDrag=false,holdId=null,holdUntil=0;
+  function canControl(){
+   const auto=state['binary_sensor.'+suffix+'_auto'],rs=state['switch.'+suffix+'_rs485_control_mode'],forced=state['select.'+suffix+'_force_mode'];
+   return online&&valid(auto)&&valid(rs)&&valid(forced);
   }
+  function updateMode(){
+   const current=confirmedMode(state,suffix),setting=manualSelection(state,suffix,current);
+   const usable=canControl()&&!modePending&&!powerPending&&setting.id&&setting.value!==null;
+   select.disabled=!canControl()||modePending||powerPending;
+   if(!modePending)select.value=current||'';
+   if(editingId&&editingId!==setting.id){editingId=null;cancelledDrag=true;}
+   slider.disabled=!usable;
+   setText(label,setting.label);
+   slider.title=setting.id?'Stel '+setting.label.toLowerCase()+' in':'Kies Laden of Ontladen';
+   slider.setAttribute('aria-label',setting.label+' accu '+i);
+   if(!editingId&&(!powerPending)&&(holdId!==setting.id||Date.now()>holdUntil)){
+    slider.value=String(setting.value??50);
+    setText(output,setting.value===null?'— W':setting.value+' W');
+   }
+  }
+  select.addEventListener('change',async()=>{
+   const value=select.value;
+   editingId=null;cancelledDrag=false;holdId=null;modePending=true;updateMode();
+   try{await service('energie_balans','accu_bedrijf',{accu:i,modus:value})}catch(e){notice(e.message||'Opdracht niet bevestigd')}finally{modePending=false;updateMode()}
+  });
+  function beginEdit(){if(!slider.disabled){cancelledDrag=false;editingId=manualSelection(state,suffix).id}}
+  slider.addEventListener('pointerdown',beginEdit);
+  slider.addEventListener('keydown',beginEdit);
+  slider.addEventListener('input',()=>{
+   if(!editingId&&!cancelledDrag)beginEdit();
+   if(editingId)setText(output,slider.value+' W');
+  });
+  slider.addEventListener('pointercancel',()=>{editingId=null;cancelledDrag=true;updateMode()});
+  slider.addEventListener('blur',()=>{editingId=null;updateMode()});
+  slider.addEventListener('change',async()=>{
+   const command=cancelledDrag?null:sliderCommand(state,suffix,editingId,Number(slider.value));
+   editingId=null;cancelledDrag=false;
+   if(!command||!canControl()||modePending||powerPending){updateMode();return}
+   powerPending=true;holdId=command.entity_id;holdUntil=Date.now()+1500;updateMode();
+   try{await service('number','set_value',command)}catch(e){holdUntil=0;notice(e.message||'Vermogen niet bevestigd')}finally{powerPending=false;updateMode()}
+  });
   overviewUpdates.push(updateMode);
   overviewCards.push({i,card,title,soc,power});
  }
