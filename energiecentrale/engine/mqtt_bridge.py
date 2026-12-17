@@ -1,32 +1,65 @@
 """MQTT Discovery for the existing HA entity IDs; no registry mutation."""
-import os,json,logging,threading,urllib.request
+import os,json,logging,threading,urllib.request,urllib.error
 from paho.mqtt import client as mqtt
 LOG=logging.getLogger("energiecentrale.mqtt")
 ROOT="energiecentrale/accu"
+
+def broker_settings(local):
+    """Use explicit local settings when supplied; otherwise ask Supervisor."""
+    if local.get("host","").strip():
+        return {"host":local["host"].strip(),"port":int(local.get("port",1883)),
+                "username":local.get("username",""),"password":local.get("password",""),
+                "ssl":bool(local.get("tls",False)),"protocol":"3.1.1"}
+    token=os.environ.get("SUPERVISOR_TOKEN","")
+    if not token:raise RuntimeError("Geen Supervisor-token")
+    req=urllib.request.Request("http://supervisor/services/mqtt",headers={"Authorization":"Bearer "+token})
+    with urllib.request.urlopen(req,timeout=10) as f:
+        response=json.load(f)
+    service=response.get("data",response)
+    if not service.get("host"):raise RuntimeError("Geen MQTT-service gevonden")
+    return service
+
 
 class MQTTBridge:
     def __init__(self,owner):
         self.owner=owner;self.connected=threading.Event();self.cache={};self.configs={};self.commands={}
         self.client=None
-        try:
-            token=os.environ["SUPERVISOR_TOKEN"]
-            req=urllib.request.Request("http://supervisor/services/mqtt",headers={"Authorization":"Bearer "+token})
-            with urllib.request.urlopen(req,timeout=10) as f:
-                response=json.load(f)
-            s=response.get("data",response)
-            c=mqtt.Client(mqtt.CallbackAPIVersion.VERSION2,client_id="energiecentrale-accu",protocol=mqtt.MQTTv311)
-            self.client=c
-            if s.get("username"):c.username_pw_set(s["username"],s.get("password"))
-            if s.get("ssl"):c.tls_set()
-            c.will_set(ROOT+"/availability","offline",qos=1,retain=True)
-            c.on_connect=self.on_connect;c.on_disconnect=self.on_disconnect;c.on_message=self.on_message
-            c.reconnect_delay_set(min_delay=1,max_delay=30)
-            c.connect_async(s["host"],int(s.get("port",1883)),60);c.loop_start()
-        except Exception as exc:
-            LOG.warning("MQTT Discovery niet beschikbaar (%s); dashboard werkt intern",type(exc).__name__)
+        self.stop_event=threading.Event()
+        self.worker=threading.Thread(target=self.connect,name="mqtt-discovery",daemon=True)
+        self.worker.start()
+
+    def connect(self):
+        while not self.stop_event.is_set():
+            try:
+                local=self.owner.data.get("mqtt") or {}
+                s=broker_settings(local)
+                if self.stop_event.is_set():return
+                c=mqtt.Client(mqtt.CallbackAPIVersion.VERSION2,client_id="energiecentrale-accu",
+                              protocol=mqtt.MQTTv31 if s.get("protocol")=="3.1" else mqtt.MQTTv311)
+                if s.get("username"):c.username_pw_set(s["username"],s.get("password"))
+                if s.get("ssl"):c.tls_set()
+                c.will_set(ROOT+"/availability","offline",qos=1,retain=True)
+                c.on_connect=self.on_connect;c.on_disconnect=self.on_disconnect;c.on_message=self.on_message
+                c.on_connect_fail=self.on_connect_fail
+                c.reconnect_delay_set(min_delay=1,max_delay=30)
+                self.client=c
+                c.connect_async(s["host"],int(s.get("port",1883)),60);c.loop_start()
+                LOG.info("MQTT-verbinding voorbereid via %s", "handmatige brokerconfiguratie" if local.get("host") else "Supervisor")
+                return
+            except urllib.error.HTTPError as exc:
+                LOG.warning("MQTT-service niet beschikbaar (HTTP %s); stel de broker in via Configuratie. Nieuwe poging over 30 s",exc.code)
+            except Exception as exc:
+                LOG.warning("MQTT-verbinding niet beschikbaar (%s); nieuwe poging over 30 s",type(exc).__name__)
+            self.stop_event.wait(30)
+
+    def on_connect_fail(self,c,u):
+        LOG.warning("MQTT-broker niet bereikbaar; opnieuw verbinden")
 
     def on_connect(self,c,u,flags,reason,properties):
-        if reason.is_failure:return
+        if reason.is_failure:
+            LOG.warning("MQTT-broker heeft verbinding geweigerd (%s)",reason)
+            return
+        LOG.info("MQTT verbonden; Discovery wordt gepubliceerd")
         self.cache.clear();self.configs.clear();self.connected.set()
         c.subscribe(ROOT+"/set/+",qos=1)
 
@@ -72,7 +105,7 @@ class MQTTBridge:
                     "unique_id":"energiecentrale_"+key,"default_entity_id":eid,
                     "availability":[{"topic":ROOT+"/availability"},{"topic":base+"/available"}],
                     "availability_mode":"all","json_attributes_topic":base+"/attributes",
-                    "device":{"identifiers":["energiecentrale_accuregeling"],"name":"Energie_balans","manufacturer":"Marstek","model":"Energiecentrale","sw_version":"2.0.0"}}
+                    "device":{"identifiers":["energiecentrale_accuregeling"],"name":"Energie_balans","manufacturer":"Marstek","model":"Energiecentrale","sw_version":"2.0.2"}}
             if domain!="button":config["state_topic"]=base+"/state"
             if domain in ("sensor","number"):
                 if attrs.get("unit_of_measurement"):config["unit_of_measurement"]=attrs["unit_of_measurement"]
@@ -95,6 +128,8 @@ class MQTTBridge:
         self.send(ROOT+"/availability","online")
 
     def close(self):
+        self.stop_event.set()
+        self.worker.join(timeout=12)
         if self.client:
             if self.connected.is_set():
                 try:self.client.publish(ROOT+"/availability","offline",qos=1,retain=True).wait_for_publish(2)

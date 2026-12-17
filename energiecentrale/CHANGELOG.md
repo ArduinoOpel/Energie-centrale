@@ -1,3 +1,8 @@
+## 2.0.2
+- MQTT-broker handmatig instelbaar in het add-onconfiguratietabblad, zoals bij de Daikin-add-on.
+- Bij lege MQTT-host blijft automatische Supervisor-detectie actief. Verbinding wordt opnieuw geprobeerd zonder de accuregelaar te blokkeren.
+- Log toont MQTT-verbindingsstatus en HTTP-statuscode zonder inloggegevens.
+
 ## 2.0.1
 - Alle instellingen in het officiële Home Assistant-configuratietabblad van de add-on, niet in het dashboard.
 - Lokale eenmalige import uit de bestaande installatie of versie 2.0.0. Na opslaan de add-on herstarten.

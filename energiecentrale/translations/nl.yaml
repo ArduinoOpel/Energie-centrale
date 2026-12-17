@@ -5,6 +5,20 @@ configuration:
   active:
     name: "Interne accuregelaar inschakelen"
     description: "Schakel de oude regeling eerst uit en herstart Home Assistant."
+  mqtt:
+    name: MQTT-broker
+    description: Laat host leeg voor automatische Supervisor-detectie, of gebruik dezelfde instellingen als de Daikin-add-on.
+    fields:
+      host:
+        name: Broker IP-adres of hostnaam
+      port:
+        name: MQTT-poort
+      username:
+        name: Gebruikersnaam
+      password:
+        name: Wachtwoord
+      tls:
+        name: TLS-versleuteling
   mqtt_discovery:
     name: "MQTT Discovery"
     description: "Maak de accu-entiteiten aan in Home Assistant."

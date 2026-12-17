@@ -41,7 +41,7 @@ def default_config():
     for i,key in enumerate(EV_KEYS,1):
         cfg[key]=f"sensor.elektrameter_laadpaal_actief_vermogen_l{i}"
     return {"config":cfg,"settings":setting_defaults(),"active":False,
-            "mqtt_discovery":True,"extra_diagnostics":False,
+            "mqtt_discovery":True,"mqtt":{"host":"","port":1883,"username":"","password":"","tls":False},"extra_diagnostics":False,
             "manual":[{"charge":2500,"discharge":2500} for _ in range(3)]}
 
 
@@ -130,6 +130,7 @@ def to_options(data):
     opts={"importeer_bestaande_configuratie":False}
     for key in ("active","mqtt_discovery","extra_diagnostics"):
         opts[key]=bool(data.get(key,template[key]))
+    opts["mqtt"]={**template["mqtt"],**(data.get("mqtt") or {})}
     for key,default in template["config"].items():
         if key!="fasen":opts[key]=cfg.get(key,default)
     for i,(base,row) in enumerate(zip(template["config"]["fasen"],cfg["fasen"]),1):
@@ -149,6 +150,7 @@ def from_options(opts,previous):
     data=default_config()
     for key in ("active","mqtt_discovery","extra_diagnostics"):
         data[key]=opts.get(key,data[key])
+    data["mqtt"]={**data["mqtt"],**(opts.get("mqtt") or {})}
     for key in data["config"]:
         if key!="fasen" and key in opts:data["config"][key]=opts[key]
     for i,row in enumerate(data["config"]["fasen"],1):
@@ -204,7 +206,9 @@ def load_data(ha=None):
         if opts.get("importeer_bestaande_configuratie",True):
             if found:
                 if not previous.get("active") and not legacy_off():live_settings(previous,ha)
+                new_mqtt=opts.get("mqtt") or {}
                 opts=to_options(previous)
+                if new_mqtt.get("host"):opts["mqtt"]=new_mqtt
             else:
                 opts=dict(opts,importeer_bestaande_configuratie=False)
             # Never reactivate an unverified legacy configuration.
@@ -259,6 +263,16 @@ def validate_input(data):
         clean["settings"][key]=v
     for key in ("active","mqtt_discovery","extra_diagnostics"):
         clean[key]=data.get(key) is True
+    mqtt_cfg=data.get("mqtt") or {}
+    if not isinstance(mqtt_cfg,dict):raise ValueError("Ongeldige MQTT-configuratie")
+    for k in ("host","username","password"):
+        v=mqtt_cfg.get(k,"") or ""
+        if not isinstance(v,str):raise ValueError("Ongeldige MQTT-configuratie")
+        clean["mqtt"][k]=v.strip() if k=="host" else v
+    port=mqtt_cfg.get("port",1883)
+    if type(port) is not int or not 1<=port<=65535:raise ValueError("Ongeldige MQTT-poort")
+    clean["mqtt"]["port"]=port
+    clean["mqtt"]["tls"]=mqtt_cfg.get("tls") is True
     clean["config"]["koppelingen_bevestigd"]=cfg.get("koppelingen_bevestigd") is True
     if clean["active"]:
         validated(clean)
@@ -538,7 +552,7 @@ class Controller:
                 try:w,_=read_w(self.hass,self.data["config"][key])
                 except Exception:w=None
                 add(f"sensor.energie_balans_zonnepanelen_l{i}_vermogen",w,{"unit_of_measurement":"W","device_class":"power","state_class":"measurement"})
-            add("sensor.energie_balans_softwareversie","2.0.1",{"laadpaalmeter":self.data["config"]["laadpaalmeter"]})
+            add("sensor.energie_balans_softwareversie","2.0.2",{"laadpaalmeter":self.data["config"]["laadpaalmeter"]})
             add("button.energie_balans_regelaar_opnieuw_starten","unknown")
             for key,s in SETTINGS.items():
                 add("number.energie_balans_instelling_"+key,self.data["settings"][key],

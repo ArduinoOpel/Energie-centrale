@@ -1,5 +1,5 @@
 name: Energiecentrale
-version: "2.0.1"
+version: "2.0.2"
 slug: energiecentrale
 description: Volledige 3D-energiecentrale, lokale accuregeling, configuratie, laadpaal en technische details.
 arch:
@@ -23,6 +23,12 @@ options:
   importeer_bestaande_configuratie: true
   active: false
   mqtt_discovery: true
+  mqtt:
+    host: ""
+    port: 1883
+    username: ""
+    password: ""
+    tls: false
   extra_diagnostics: false
   koppelingen_bevestigd: false
   laadpaalmeter: "sensor.elektrameter_laadpaal_elektrameter_actief_vermogen_2"
@@ -107,6 +113,12 @@ schema:
   importeer_bestaande_configuratie: "bool"
   active: "bool"
   mqtt_discovery: "bool"
+  mqtt:
+    host: str?
+    port: port
+    username: str?
+    password: password?
+    tls: bool
   extra_diagnostics: "bool"
   koppelingen_bevestigd: "bool"
   laadpaalmeter: "str"
