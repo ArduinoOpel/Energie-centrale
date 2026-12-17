@@ -1,6 +1,7 @@
 """MQTT Discovery for the existing HA entity IDs; no registry mutation."""
 import os,json,logging,threading,urllib.request,urllib.error
 from paho.mqtt import client as mqtt
+from .mqtt_presentation import discovery_presentation
 LOG=logging.getLogger("energiecentrale.mqtt")
 ROOT="energiecentrale/accu"
 
@@ -101,11 +102,10 @@ class MQTTBridge:
             key=domain+"_"+obj
             base=ROOT+"/"+key
             attrs={k:v for k,v in s["attributes"].items() if v is not None}
-            config={"name":obj.replace("energie_balans_","").replace("_"," "),
+            config={**discovery_presentation(eid,self.owner.data.get("config",{})),
                     "unique_id":"energiecentrale_"+key,"default_entity_id":eid,
                     "availability":[{"topic":ROOT+"/availability"},{"topic":base+"/available"}],
-                    "availability_mode":"all","json_attributes_topic":base+"/attributes",
-                    "device":{"identifiers":["energiecentrale_accuregeling"],"name":"Energie_balans","manufacturer":"Marstek","model":"Energiecentrale","sw_version":"2.0.2"}}
+                    "availability_mode":"all","json_attributes_topic":base+"/attributes"}
             if domain!="button":config["state_topic"]=base+"/state"
             if domain in ("sensor","number"):
                 if attrs.get("unit_of_measurement"):config["unit_of_measurement"]=attrs["unit_of_measurement"]

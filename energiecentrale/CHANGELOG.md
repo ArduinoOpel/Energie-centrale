@@ -1,3 +1,8 @@
+## 2.0.3
+- MQTT-apparaten per afzonderlijke accu en fysieke fase, algemene regeling en PV-meters.
+- Nederlandse entiteitsnamen, technische waarden onder Diagnose of Configuratie.
+- Bestaande MQTT Discovery-topics en unieke entiteits-ID's behouden. Geen verwijdering van historie of entiteiten.
+
 ## 2.0.2
 - MQTT-broker handmatig instelbaar in het add-onconfiguratietabblad, zoals bij de Daikin-add-on.
 - Bij lege MQTT-host blijft automatische Supervisor-detectie actief. Verbinding wordt opnieuw geprobeerd zonder de accuregelaar te blokkeren.
