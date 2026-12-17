@@ -13,6 +13,13 @@ class NativeOptionsTests(unittest.TestCase):
         self.data["settings"]["hysterese_laden"]=27
         self.data["settings"]["hysterese_ontladen"]=13
 
+    def test_live_settings_whitelist(self):
+        rows=[{"entity_id":"number.energie_balans_instelling_hysterese_laden","state":"38"},{"entity_id":"number.energie_balans_fase_1_manual_charge_power","state":"1200"},{"entity_id":"number.energie_balans_instelling_max_laadvermogen","state":"9000"}]
+        r.live_settings(self.data,lambda _:rows)
+        self.assertEqual(self.data["settings"]["hysterese_laden"],38)
+        self.assertEqual(self.data["manual"][0]["charge"],1200)
+        self.assertEqual(self.data["settings"]["max_laadvermogen"],2500)
+
     def test_roundtrip(self):
         opts=r.to_options(self.data)
         self.assertFalse(opts["importeer_bestaande_configuratie"])

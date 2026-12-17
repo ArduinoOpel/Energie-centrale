@@ -172,7 +172,27 @@ def persist_options(opts):
     if result.get("result")!="ok":raise RuntimeError("Supervisor heeft de import niet bevestigd")
 
 
-def load_data():
+def live_settings(data,ha):
+    if ha is None:return
+    try:rows=ha('/states')
+    except Exception:return
+    for st in rows:
+        eid=st.get('entity_id','');prefix='number.energie_balans_instelling_'
+        if eid.startswith(prefix):
+            key=eid[len(prefix):]
+            if key in SETTINGS:
+                val=valid_value(key,st.get('state'))
+                if val is not None:data['settings'][key]=val
+        for i in range(1,4):
+            for mode in ('charge','discharge'):
+                if eid==f'number.energie_balans_fase_{i}_manual_{mode}_power':
+                    try:
+                        val=float(st.get('state'))
+                        if math.isfinite(val) and 50<=val<=2500 and val%50==0:data['manual'][i-1][mode]=int(val)
+                    except (ValueError,TypeError):pass
+
+
+def load_data(ha=None):
     # The Supervisor options are now authoritative. Old JSON is only a local
     # migration source and storage for the existing manual power sliders.
     try:
@@ -183,6 +203,7 @@ def load_data():
         opts=json.loads(OPTIONS.read_text(encoding="utf-8"))
         if opts.get("importeer_bestaande_configuratie",True):
             if found:
+                if not previous.get("active") and not legacy_off():live_settings(previous,ha)
                 opts=to_options(previous)
             else:
                 opts=dict(opts,importeer_bestaande_configuratie=False)
@@ -349,7 +370,7 @@ def field_value(c,domain,d):
 class Controller:
     def __init__(self,ha):
         self.ha=ha;self.hass=HassStates()
-        self.data,self.imported=load_data()
+        self.data,self.imported=load_data(ha)
         self.lock=threading.RLock();self.snap={}
         self.running=False;self.pending_restart=False;self.message="Regeling uitgeschakeld"
         self.phases=[];self.connections=[];self.last_tick=0;self.plan={};self.plan_at=0
