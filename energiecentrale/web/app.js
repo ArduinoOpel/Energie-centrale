@@ -103,10 +103,15 @@ function buildOverviewControls(){
  }
 }
 function refreshOverviewControls(model){
- const ready=!!views.overview?.root.querySelector('svg');
+ const svg=views.overview?.root.querySelector('svg.ec-screen');
+ const ready=!!svg;
+ const layout=svg?.viewBox?.baseVal;
+ const portrait=layout?.width===480;
+ const top=layout?.height?100*(portrait?650-103:650+20-82)/layout.height:null;
  for(const [rank,b] of model.bat.entries()){
   const ref=overviewCards[b.i];if(!ref)continue;
   ref.card.hidden=!ready;ref.card.dataset.rank=String(rank);
+  if(top!==null){const position=top.toFixed(5)+'%';if(ref.card.style.top!==position)ref.card.style.top=position;}
   setText(ref.title,b.naam);
   setText(ref.soc,b.soc==null?'— %':Math.round(b.soc)+' %');
   ref.soc.classList.toggle('low',b.soc!=null&&b.soc<15);

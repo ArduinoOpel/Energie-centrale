@@ -136,8 +136,14 @@ const clamp=(v,l,h)=>Math.max(l,Math.min(h,v)), safe=esc;
 const t=(x,y,v,size=20,color='#f2f7ff',weight=500,anchor='middle')=>`<text x="${x}" y="${y}" text-anchor="${anchor}" font-size="${size}" font-weight="${weight}" fill="${color}" stroke="#091421" stroke-opacity=".35" stroke-width=".6" paint-order="stroke">${esc(v)}</text>`;
 const kw2=n=>n===null||!Number.isFinite(n)?'— kW':fmt(n/1000,3)+' kW';
 const kwh2=n=>n===null||!Number.isFinite(n)?'— kWh':fmt(n,2)+' kWh';
+const viewportWidth=typeof window!=='undefined'&&Number.isFinite(window.innerWidth)?window.innerWidth:1672;
+const viewportHeight=typeof window!=='undefined'&&Number.isFinite(window.innerHeight)?window.innerHeight:941;
+const portrait=viewportWidth<800&&(viewportHeight>viewportWidth||viewportWidth<560);
+// Reserve enough physical space for the native touch controls below each battery.
+const landscapeExtra=Math.max(130,Math.ceil(Math.max(145,Math.min(210,viewportWidth*.13+18))*1672/Math.max(560,viewportWidth))-104);
+const portraitExtra=Math.max(155,Math.ceil(170*480/Math.max(280,viewportWidth))-83);
 const hits=[];
-const hit=(x,y,w,h,kind,value)=>{if(value)hits.push({x,y,w,h,kind,value,header:false});return '';};
+const hit=(x,y,w,h,kind,value)=>{if(value)hits.push({x,y:y>=740?y+landscapeExtra:y,w,h,kind,value,header:false});return '';};
 const hitSvg=(isHeader=false)=>hits.filter(h=>h.header===isHeader).map(h=>`<rect x="${h.x}" y="${h.y}" width="${h.w}" height="${h.h}" rx="7" fill="#ffffff" fill-opacity="0.001" stroke="none" data-energy-kind="${h.kind}" data-energy-value="${esc(h.value)}" style="cursor:pointer;pointer-events:all;touch-action:manipulation" role="button" aria-label="${esc(h.value)}"/>`).join('');
 // Support native mouse and touchscreen taps without triggering a command during redraw.
 if(!this.__ec3dClick){
@@ -374,7 +380,7 @@ const gridRelocation=()=>`<defs>
 
 const body=()=>`
 <g id="ec-landscape-body" transform="translate(0 20)">
- ${fixed('landscape-background',()=>`<defs><image id="ecMobileArtwork" href="${bg}" xlink:href="${bg}" x="0" y="0" width="1672" height="941" preserveAspectRatio="none"/></defs><use href="#ecMobileArtwork" xlink:href="#ecMobileArtwork"/>${solarRelocation()}${gridRelocation()}`)}
+ ${fixed('landscape-background-'+landscapeExtra,()=>`<defs><image id="ecMobileArtwork" href="${bg}" xlink:href="${bg}" x="0" y="0" width="1672" height="941" preserveAspectRatio="none"/><clipPath id="ecUpperArt"><rect width="1672" height="734"/></clipPath><clipPath id="ecLowerArt"><rect x="0" y="734" width="1672" height="207"/></clipPath><linearGradient id="ecControlFloor" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#081823"/><stop offset="1" stop-color="#06131f"/></linearGradient></defs><g clip-path="url(#ecUpperArt)"><use href="#ecMobileArtwork" xlink:href="#ecMobileArtwork"/></g><rect x="0" y="734" width="1672" height="${landscapeExtra}" fill="url(#ecControlFloor)"/><g transform="translate(0 ${landscapeExtra})"><g clip-path="url(#ecLowerArt)"><use href="#ecMobileArtwork" xlink:href="#ecMobileArtwork"/></g></g>${solarRelocation()}${gridRelocation()}`)}
  ${slot('landscape-house-lights',houseLights)}
  ${fixed('landscape-pipe-underlay',()=>compactAcBase()+teeUnderlay())}
  ${slot('landscape-fan',fanOverlay)}${slot('landscape-charger-lamp',chargerLamp)}
@@ -388,20 +394,19 @@ const body=()=>`
  ${luminousIcon('heat',208,663,orange,31)}${t(256,677,'WARMTEPOMP',18,white,700,'start')}${t(256,707,kw2(wpTotal),26,wpTotal!==null&&wpTotal>limit?green:'#b4c3cd',700,'start')}${hit(193,650,226,73,'entity',cfg.warmtepomp.vermogen)}
  ${luminousIcon('car',566,663,'#d4f1ff',31)}${t(611,677,'LAADPAAL',18,white,700,'start')}${t(611,707,kw2(evPower),26,evPower!==null&&evPower>limit?green:'#b4c3cd',700,'start')}${hit(552,650,198,73,'nav','laadpaal')}
  ${bat.map(batteryBar).join('')}${bat.map(batteryPlate).join('')}
+ <g id="ec-lower-overview" transform="translate(0 ${landscapeExtra})">
  ${phases}
  ${kpi(612,256,'Opwek vandaag',kwh2(pvDays),green,'leaf')}
  ${bat.map(batteryKpi).join('')}
  ${luminousIcon('battery',418,887,'#c7e9fd',26)}${t(459,906,'Accubediening',20,white,500,'start')}${hit(388,876,296,49,'nav','accubediening')}
  ${luminousIcon('car',727,887,'#c7e9fd',26)}${t(767,906,'Laadpaal',20,white,500,'start')}${hit(697,876,279,49,'nav','laadpaal')}
  ${luminousIcon('gear',1018,887,'#c7e9fd',26)}${t(1060,906,'Technische details',20,white,500,'start')}${hit(989,876,296,49,'nav','technische-details')}
+ </g>
  ${hitSvg(false)}
 </g>`;
 // Use the iframe viewport INCLUDING any scrollbar only to choose the layout.
 // The SVG size itself is CSS-driven, so a scrollbar cannot trigger a new pixel
 // width or a width/height feedback loop on each live update.
-const viewportWidth=typeof window!=='undefined'&&Number.isFinite(window.innerWidth)?window.innerWidth:1672;
-const viewportHeight=typeof window!=='undefined'&&Number.isFinite(window.innerHeight)?window.innerHeight:941;
-const portrait=viewportWidth<800&&(viewportHeight>viewportWidth||viewportWidth<560);
 const svgDefs=()=>` <defs><filter id="pipeGlow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="3" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
  <filter id="ecFlowGlow" x="-75%" y="-75%" width="250%" height="250%"><feGaussianBlur stdDeviation="2.2"/></filter>
  <filter id="ecIconGlow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="2.2"/></filter>
@@ -429,7 +434,7 @@ const mEquipment=[
 ].map(o=>slot('portrait-equipment-'+o.x,`${mTile(o.x,320,222,188,green)}${crop(o.x+7,325,208,129,o.view,o.label==='Warmtepomp'?fanOverlay:chargerLamp)}${t(o.x+111,472,o.label,17,white,650)}${t(o.x+111,497,kw2(o.p),23,o.p!==null&&o.p>limit?green:'#bbc9d3',700)}${mHit(o.x,320,222,188,o.kind,o.id)}`)).join('');
 const mBatteries=bat.map((b,i)=>{
  const x=[12,165,318][i],bx=[926,1160,1393][i],name=String(b.naam),c=b.soc===null?'#9babb4':b.soc<15?'#ff7466':green;
- return slot('portrait-battery-'+i,`${mTile(x,524,150,195,b.color)}${crop(x+14,530,122,116,`${bx} 430 171 216`,batteryBar(b,i))}${t(x+75,663,name.length>20?name.slice(0,19)+'…':name,Math.min(15,Math.max(11,230/name.length)),white,650)}${t(x+75,687,b.soc===null?'— %':fmt(b.soc,0)+'%',24,c,700)}${t(x+75,706,kw2(b.p===null?null:Math.abs(b.p))+' · '+b.mode,11,b.color,550)}${mHit(x,524,150,195,'nav','accubediening')}`);
+ return slot('portrait-battery-'+i,`${mTile(x,524,150,195+portraitExtra,b.color)}${crop(x+14,530,122,116,`${bx} 430 171 216`,batteryBar(b,i))}${t(x+75,663,name.length>20?name.slice(0,19)+'…':name,Math.min(15,Math.max(11,230/name.length)),white,650)}${t(x+75,687,b.soc===null?'— %':fmt(b.soc,0)+'%',24,c,700)}${t(x+75,706,kw2(b.p===null?null:Math.abs(b.p))+' · '+b.mode,11,b.color,550)}${mHit(x,524,150,195,'nav','accubediening')}`);
 }).join('');
 const mPhases=cfg.p1.fasen.map((f,i)=>{
  const x=[12,165,318][i],a=power(f.afname),e=power(f.teruglevering),net=a===null||e===null?null:a-e;
@@ -445,16 +450,16 @@ ${bat.map((b,i)=>{
  }).join('')}${mHit(12,y,456,98,'nav','technische-details')}`;
 }).join('')}`;
 const mNav=[['Accubediening','accubediening','battery'],['Laadpaal','laadpaal','car'],['Technische details','technische-details','gear']].map(([l,path,kind],i)=>{const y=1240+i*52;return `${mTile(12,y,456,46,cyan)}${icon(kind,28,y+11,'#bde7ff',23)}${t(240,y+30,l,19,white,600)}${mHit(12,y,456,46,'nav',path)}`;}).join('');
-return `<g id="ec-portrait-body" data-ec-slot="">${fixed('portrait-background',()=>`<defs><image id="ecMobileArtwork" href="${bg}" xlink:href="${bg}" width="1672" height="941"/><linearGradient id="ecMobileGlass" x2="0" y2="1"><stop stop-color="#17354b"/><stop offset=".48" stop-color="#091a29"/><stop offset="1" stop-color="#103245"/></linearGradient></defs>
-<rect width="480" height="1400" fill="#06131f"/>
+return `<g id="ec-portrait-body" data-ec-slot="">${fixed('portrait-background-'+portraitExtra,()=>`<defs><image id="ecMobileArtwork" href="${bg}" xlink:href="${bg}" width="1672" height="941"/><linearGradient id="ecMobileGlass" x2="0" y2="1"><stop stop-color="#17354b"/><stop offset=".48" stop-color="#091a29"/><stop offset="1" stop-color="#103245"/></linearGradient></defs>
+<rect width="480" height="${1400+portraitExtra}" fill="#06131f"/>
 <rect width="480" height="103" rx="9" fill="#0b202f" stroke="#33596d"/>`)}
-${slot('portrait-sources',mSource)}${slot('portrait-bus',mBus)}${slot('portrait-equipment',mEquipment)}${slot('portrait-batteries',mBatteries)}${slot('portrait-phases',mPhases)}${slot('portrait-kpis',mKpis)}${slot('portrait-nav',mNav)}</g>`;
+${slot('portrait-sources',mSource)}${slot('portrait-bus',mBus)}${slot('portrait-equipment',mEquipment)}${slot('portrait-batteries',mBatteries)}<g id="ec-portrait-lower" transform="translate(0 ${portraitExtra})">${slot('portrait-phases',mPhases)}${slot('portrait-kpis',mKpis)}${slot('portrait-nav',mNav)}</g></g>`;
 };
 const screen=portrait?renderMobile():body();
-const viewBox=portrait?'0 103 480 1297':'0 82 1672 879';
+const viewBox=portrait?'0 103 480 '+(1297+portraitExtra):'0 82 1672 '+(879+landscapeExtra);
 // Fixed intrinsic dimensions define the aspect ratio; CSS fits the artwork
 // inside its containing block without recalculating it from live state.
-const intrinsicWidth=portrait?480:1672,intrinsicHeight=portrait?1297:879;
+const intrinsicWidth=portrait?480:1672,intrinsicHeight=portrait?1297+portraitExtra:879+landscapeExtra;
 return `<div class="ec3d-responsive" style="width:100%;touch-action:pan-x pan-y pinch-zoom"><svg class="ec-screen" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="${viewBox}" width="${intrinsicWidth}" height="${intrinsicHeight}" style="display:block;width:100%;height:auto;max-width:100%;min-width:0;font-family:Arial,sans-serif;background:#06131f">${fixed('shared-svg-definitions',svgDefs)}${screen}</svg></div>`;
 
 

@@ -1,3 +1,8 @@
+## 2.0.5
+- Bediening onder de accu-afbeeldingen geplaatst, met extra verticale ruimte boven de meetwaarden. Werkt ook in portretweergave.
+- Schuifregelaars blijven boven het keuzemenu. Onderste meetrij en aanraakzones verschuiven mee.
+- Geen wijzigingen in de accuregeling, configuratie of dagtellers.
+
 ## 2.0.4
 - Directe accubediening op het 3D-overzicht: twee handmatige vermogensschuifregelaars boven het bedrijfsmodus-keuzemenu in elk accuvak.
 - Zeven persistente energiedagtellers met lokale middernachtreset, instelbare bronentiteiten en overname van bestaande YAML-dagstanden.

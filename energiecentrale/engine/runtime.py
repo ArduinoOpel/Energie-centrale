@@ -576,7 +576,7 @@ class Controller:
                 try:w,_=read_w(self.hass,self.data["config"][key])
                 except Exception:w=None
                 add(f"sensor.energie_balans_zonnepanelen_l{i}_vermogen",w,{"unit_of_measurement":"W","device_class":"power","state_class":"measurement"})
-            add("sensor.energie_balans_softwareversie","2.0.4",{"laadpaalmeter":self.data["config"]["laadpaalmeter"]})
+            add("sensor.energie_balans_softwareversie","2.0.5",{"laadpaalmeter":self.data["config"]["laadpaalmeter"]})
             add("button.energie_balans_regelaar_opnieuw_starten","unknown")
             for key,s in SETTINGS.items():
                 add("number.energie_balans_instelling_"+key,self.data["settings"][key],
