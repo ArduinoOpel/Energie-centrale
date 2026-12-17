@@ -1,3 +1,4 @@
+import {configurationPage} from './configuration.js';
 import * as draw from './drawing.js';
 import {patchMarkup,suspendAnimations} from './patch.js';
 const $=id=>document.getElementById(id);
@@ -313,6 +314,7 @@ function refreshControls(){
  for(let i=start;i<end;i++){try{controls[i]()}catch(e){console.warn(e)}}
 }
 function render(){
+ if(page==='configuratie')return;
  if(!initialized||!loaded||document.hidden||activePointers.size||Date.now()<resumeAt)return;
  const model=drawHeader();
  const room=rooms[page];
@@ -322,16 +324,18 @@ function render(){
  refreshControls()
 }
 function switchPage(value){
- if(!['energiecentrale','accubediening','laadpaal','technische-details'].includes(value))return;page=value;setText($('page-status'),'');$('page-status').classList.remove('ok');
- for(const id of ['energiecentrale','accubediening','laadpaal','technische-details'])$(id).hidden=id!==page;
+ if(!['energiecentrale','accubediening','laadpaal','technische-details','configuratie'].includes(value))return;page=value;setText($('page-status'),'');$('page-status').classList.remove('ok');
+ for(const id of ['energiecentrale','accubediening','laadpaal','technische-details','configuratie'])$(id).hidden=id!==page;
  
  for(const v of Object.values(views))suspendAnimations(v.root,v.host.closest('section')?.hidden===true);
  rooms[value]?.resize();
+ if(value==='configuratie')configurationPage($('configuratie'),api,()=>switchPage('energiecentrale'));
  if(value==='laadpaal'){buildCar();refreshControls()}
  if(rooms[value]&&!online)refreshControls();
  window.scrollTo(0,0)
  render()
 }
+$('configuration-nav').onclick=()=>switchPage(page==='configuratie'?'energiecentrale':'configuratie');
 window.addEventListener('energy-nav',e=>switchPage(e.detail));
 document.addEventListener('pointerdown',e=>{if(e.composedPath().some(x=>x?.classList?.contains('scroll')))activePointers.add(e.pointerId)},{capture:true,passive:true});
 for(const event of ['pointerup','pointercancel'])document.addEventListener(event,e=>{if(activePointers.delete(e.pointerId))resumeAt=Date.now()+180},{capture:true,passive:true});

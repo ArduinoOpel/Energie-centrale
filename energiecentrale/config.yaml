@@ -1,7 +1,7 @@
 name: Energiecentrale
-version: "1.0.8"
+version: "2.0.0"
 slug: energiecentrale
-description: Volledige 3D-energiecentrale, accubediening, laadpaal en technische details.
+description: Volledige 3D-energiecentrale, lokale accuregeling, configuratie, laadpaal en technische details.
 arch:
   - amd64
 startup: services
@@ -15,3 +15,9 @@ panel_admin: true
 homeassistant_api: true
 options: {}
 schema: {}
+map:
+  - type: homeassistant_config
+    read_only: true
+services:
+  - mqtt:want
+timeout: 90

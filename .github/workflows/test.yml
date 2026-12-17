@@ -1,0 +1,19 @@
+name: Offline tests
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: pip install 'modbus-connection[pymodbus]==4.12.8' paho-mqtt==2.1.0
+      - run: python -m compileall -q energiecentrale
+      - run: python -c "from energiecentrale.engine.runtime import Controller; from energiecentrale.engine.catalog import DESCRIPTIONS; print(list(DESCRIPTIONS))"
+      - run: python -m unittest discover -s tests -v
+      - run: for f in energiecentrale/web/app.js energiecentrale/web/configuration.js; do node --input-type=module --check < "$f"; done

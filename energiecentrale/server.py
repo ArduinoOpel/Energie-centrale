@@ -1,5 +1,7 @@
-"""Private Home Assistant ingress; displays and controls, no autonomous energy regulation."""
+"""Private Home Assistant ingress and local battery controller."""
 import datetime as dt
+import signal
+from engine.runtime import Controller
 import json, logging, mimetypes, os, pathlib, re, threading, time
 import urllib.parse, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -12,6 +14,7 @@ LOG=logging.getLogger('energiecentrale')
 LOCK=threading.RLock()
 CACHE={'states':{},'online':False,'updated':0,'last_attempt':0}
 FORECAST={}
+CONTROLLER=None
 def allowed(eid):
     return isinstance(eid,str) and bool(re.fullmatch(r'[a-z][a-z0-9_]*\.[a-z0-9_]+',eid)) and (eid in IDS or eid.startswith(PREFIXES))
 def ha(path,data=None,timeout=10):
@@ -28,7 +31,7 @@ def states():
                 CACHE['online']=True;CACHE['updated']=time.time()
             except Exception:
                 CACHE['online']=False
-        return {k:CACHE[k] for k in ('states','online','updated')}
+        return {'states':{**CACHE['states'],**(CONTROLLER.snapshot() if CONTROLLER else {})},'online':CACHE['online'],'updated':CACHE['updated']}
 def forecast(eid,kind):
     if not allowed(eid) or not eid.startswith('weather.') or kind not in ('daily','hourly'):raise ValueError('Ongeldige weersaanvraag')
     key=(eid,kind)
@@ -53,6 +56,9 @@ def history(path):
     return ha('/history/period/'+urllib.parse.quote(a.isoformat(),safe='')+'?'+urllib.parse.urlencode({'filter_entity_id':','.join(ids),'end_time':b.isoformat(),'minimal_response':'','no_attributes':''}))
 def service(domain,action,params):
     if not isinstance(params,dict):raise ValueError('Ongeldige bediening')
+    if CONTROLLER and (domain=='energie_balans' or str(params.get('entity_id','')).startswith(domain+'.energie_balans_')):
+        if CONTROLLER.running or CONTROLLER.pending_restart or CONTROLLER.data['active']:
+            return CONTROLLER.command(domain,action,params)
     # Explicit allowlist for the existing dashboard, no arbitrary HA services.
     if domain=='energie_balans' and action=='accu_bedrijf':
         if set(params)!={'accu','modus'} or type(params['accu']) is not int or params['accu'] not in (1,2,3) or params['modus'] not in ('auto','charge','standby','discharge'):raise ValueError('Ongeldige accumodus')
@@ -85,11 +91,12 @@ class Handler(BaseHTTPRequestHandler):
         if not self.allowed():return self.send(403,{'error':'Alleen HA Ingress'})
         url=urllib.parse.urlsplit(self.path);p=url.path.lstrip('/');q=urllib.parse.parse_qs(url.query)
         try:
+            if p=='api/configuration':return self.send(200,CONTROLLER.status())
             if p=='api/states':return self.send(200,states())
             if p=='api/forecast':return self.send(200,forecast(q.get('entity',[''])[0],q.get('type',['daily'])[0]))
             if p=='api/history':return self.send(200,history(q.get('route',[''])[0]))
             p=p or 'index.html'
-            if not (p in ('index.html','app.js','drawing.js','patch.js','style.css','config.json','overview.css','battery.css','batteryDetails.css','technical.css','technicalHeader.css') or re.fullmatch(r'asset_[a-f0-9]{16}\.(png|svg|webp)',p)):return self.send(404,{'error':'Niet gevonden'})
+            if not (p in ('index.html','app.js','drawing.js','patch.js','style.css','config.json','overview.css','battery.css','batteryDetails.css','technical.css','technicalHeader.css','configuration.js','configuration.css') or re.fullmatch(r'asset_[a-f0-9]{16}\.(png|svg|webp)',p)):return self.send(404,{'error':'Niet gevonden'})
             f=WEB/p
             if not f.is_file():return self.send(404,{'error':'Niet gevonden'})
             # Only content-addressed image assets may be cached; live values and code never are.
@@ -99,15 +106,21 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as e:
             LOG.warning('HA-aanvraag mislukt: %s',type(e).__name__);self.send(502,{'error':'Home Assistant tijdelijk niet bereikbaar'})
     def do_POST(self):
-        if not self.allowed() or self.path!='/api/service' or self.headers.get('X-Energy-Request')!='1' or not self.headers.get('Content-Type','').startswith('application/json'):return self.send(403,{'error':'Ongeldige aanvraag'})
+        if not self.allowed() or self.path not in ('/api/service','/api/configuration') or self.headers.get('X-Energy-Request')!='1' or not self.headers.get('Content-Type','').startswith('application/json'):return self.send(403,{'error':'Ongeldige aanvraag'})
         try:
             n=int(self.headers.get('Content-Length','0'))
-            if not 0<n<=4096:raise ValueError('Ongeldige grootte')
+            if not 0<n<=(65536 if self.path=='/api/configuration' else 4096):raise ValueError('Ongeldige grootte')
             r=json.loads(self.rfile.read(n))
-            self.send(200,service(r.get('domain'),r.get('action'),r.get('data')))
+            self.send(200,CONTROLLER.save_config(r) if self.path=='/api/configuration' else service(r.get('domain'),r.get('action'),r.get('data')))
         except (ValueError,TypeError,KeyError,AttributeError) as e:self.send(400,{'error':str(e)})
         except Exception as e:LOG.warning('HA-bediening mislukt: %s',type(e).__name__);self.send(502,{'error':'Bediening niet bevestigd'})
 if __name__=='__main__':
     logging.basicConfig(level=logging.INFO,format='%(asctime)s %(levelname)s %(message)s')
-    LOG.info('Energiecentrale 1.0.8 - Ingress op 8099')
+    LOG.info('Energiecentrale 2.0.0 - Ingress op 8099')
+    CONTROLLER=Controller(ha)
+    def shutdown(*_):
+        CONTROLLER.stop()
+        raise SystemExit(0)
+    signal.signal(signal.SIGTERM,shutdown)
+    signal.signal(signal.SIGINT,shutdown)
     ThreadingHTTPServer(('0.0.0.0',8099),Handler).serve_forever()

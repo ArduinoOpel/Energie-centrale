@@ -1,0 +1,102 @@
+"""MQTT Discovery for the existing HA entity IDs; no registry mutation."""
+import os,json,logging,threading,urllib.request
+from paho.mqtt import client as mqtt
+LOG=logging.getLogger("energiecentrale.mqtt")
+ROOT="energiecentrale/accu"
+
+class MQTTBridge:
+    def __init__(self,owner):
+        self.owner=owner;self.connected=threading.Event();self.cache={};self.configs={};self.commands={}
+        self.client=None
+        try:
+            token=os.environ["SUPERVISOR_TOKEN"]
+            req=urllib.request.Request("http://supervisor/services/mqtt",headers={"Authorization":"Bearer "+token})
+            with urllib.request.urlopen(req,timeout=10) as f:
+                response=json.load(f)
+            s=response.get("data",response)
+            c=mqtt.Client(mqtt.CallbackAPIVersion.VERSION2,client_id="energiecentrale-accu",protocol=mqtt.MQTTv311)
+            self.client=c
+            if s.get("username"):c.username_pw_set(s["username"],s.get("password"))
+            if s.get("ssl"):c.tls_set()
+            c.will_set(ROOT+"/availability","offline",qos=1,retain=True)
+            c.on_connect=self.on_connect;c.on_disconnect=self.on_disconnect;c.on_message=self.on_message
+            c.reconnect_delay_set(min_delay=1,max_delay=30)
+            c.connect_async(s["host"],int(s.get("port",1883)),60);c.loop_start()
+        except Exception as exc:
+            LOG.warning("MQTT Discovery niet beschikbaar (%s); dashboard werkt intern",type(exc).__name__)
+
+    def on_connect(self,c,u,flags,reason,properties):
+        if reason.is_failure:return
+        self.cache.clear();self.configs.clear();self.connected.set()
+        c.subscribe(ROOT+"/set/+",qos=1)
+
+    def on_disconnect(self,c,u,flags,reason,properties):
+        self.connected.clear()
+
+    def on_message(self,c,u,msg):
+        if msg.retain or not self.owner.writes_allowed():return
+        eid=self.commands.get(msg.topic)
+        if not eid:return
+        try:
+            domain=eid.split(".",1)[0];v=msg.payload.decode("utf-8")
+            params={"entity_id":eid}
+            if domain=="number":action="set_value";params["value"]=float(v)
+            elif domain=="select":action="select_option";params["option"]=v
+            elif domain=="switch" and v in ("on","off"):action="turn_"+v
+            elif domain=="button" and v=="PRESS":action="press"
+            else:return
+            # Schedule in the engine loop, never block MQTT's network thread.
+            import asyncio
+            future=asyncio.run_coroutine_threadsafe(self.owner.action(domain,action,params),self.owner.loop)
+            def checked(f):
+                try:f.result()
+                except Exception as exc:LOG.warning("MQTT-opdracht niet bevestigd (%s)",type(exc).__name__)
+            future.add_done_callback(checked)
+        except Exception:
+            LOG.warning("Ongeldige MQTT-opdracht")
+
+    def send(self,topic,payload):
+        if self.cache.get(topic)!=payload:
+            self.client.publish(topic,payload,qos=1,retain=True);self.cache[topic]=payload
+
+    def publish(self,snapshot):
+        if not self.client or not self.connected.is_set():return
+        if not snapshot:
+            self.send(ROOT+"/availability","offline");return
+        for eid,s in snapshot.items():
+            domain,obj=eid.split(".",1)
+            key=domain+"_"+obj
+            base=ROOT+"/"+key
+            attrs={k:v for k,v in s["attributes"].items() if v is not None}
+            config={"name":obj.replace("energie_balans_","").replace("_"," "),
+                    "unique_id":"energiecentrale_"+key,"default_entity_id":eid,
+                    "availability":[{"topic":ROOT+"/availability"},{"topic":base+"/available"}],
+                    "availability_mode":"all","json_attributes_topic":base+"/attributes",
+                    "device":{"identifiers":["energiecentrale_accuregeling"],"name":"Energie_balans","manufacturer":"Marstek","model":"Energiecentrale","sw_version":"2.0.0"}}
+            if domain!="button":config["state_topic"]=base+"/state"
+            if domain in ("sensor","number"):
+                if attrs.get("unit_of_measurement"):config["unit_of_measurement"]=attrs["unit_of_measurement"]
+            if domain in ("sensor","binary_sensor") and attrs.get("device_class"):config["device_class"]=attrs["device_class"]
+            if domain=="sensor" and attrs.get("state_class"):config["state_class"]=attrs["state_class"]
+            if domain in ("binary_sensor","switch"):config.update(payload_on="on",payload_off="off")
+            if domain in ("number","select","switch","button"):
+                topic=ROOT+"/set/"+key
+                config["command_topic"]=topic;self.commands[topic]=eid
+                if domain=="number":config.update(min=attrs.get("min",0),max=attrs.get("max",2500),step=attrs.get("step",50),mode="box")
+                if domain=="select":config["options"]=attrs.get("options",[])
+                if domain=="button":config["payload_press"]="PRESS"
+            conf=json.dumps(config,ensure_ascii=False,sort_keys=True)
+            topic=f"homeassistant/{domain}/energiecentrale/{key}/config"
+            if self.configs.get(topic)!=conf:
+                self.client.publish(topic,conf,qos=1,retain=True);self.configs[topic]=conf
+            self.send(base+"/available","online" if domain=="button" or s["state"]!="unavailable" else "offline")
+            self.send(base+"/attributes",json.dumps(attrs,ensure_ascii=False,sort_keys=True))
+            if domain!="button" and s["state"]!="unavailable":self.send(base+"/state",s["state"])
+        self.send(ROOT+"/availability","online")
+
+    def close(self):
+        if self.client:
+            if self.connected.is_set():
+                try:self.client.publish(ROOT+"/availability","offline",qos=1,retain=True).wait_for_publish(2)
+                except Exception:pass
+            self.client.disconnect();self.client.loop_stop()
