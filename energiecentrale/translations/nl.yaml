@@ -1,0 +1,147 @@
+configuration:
+  importeer_bestaande_configuratie:
+    name: "Bestaande instellingen importeren"
+    description: "Eenmalig de bestaande lokale configuratie overnemen. Wordt na succesvolle import automatisch uitgezet."
+  active:
+    name: "Interne accuregelaar inschakelen"
+    description: "Schakel de oude regeling eerst uit en herstart Home Assistant."
+  mqtt_discovery:
+    name: "MQTT Discovery"
+    description: "Maak de accu-entiteiten aan in Home Assistant."
+  extra_diagnostics:
+    name: "Uitgebreide Modbus-diagnostiek"
+    description: "Lees aanvullende Modbus-registers uit."
+  koppelingen_bevestigd:
+    name: "Fasekoppelingen bevestigd"
+    description: "Controleer alle P1-, accu- en laadpaalmeters vooraf."
+  laadpaalmeter:
+    name: "laadpaalmeter"
+  zonnepanelen_totaal:
+    name: "zonnepanelen totaal"
+  laadpaalmeter_l1:
+    name: "laadpaalmeter l1"
+  zonnepanelen_l1:
+    name: "zonnepanelen l1"
+  laadpaalmeter_l2:
+    name: "laadpaalmeter l2"
+  zonnepanelen_l2:
+    name: "zonnepanelen l2"
+  laadpaalmeter_l3:
+    name: "laadpaalmeter l3"
+  zonnepanelen_l3:
+    name: "zonnepanelen l3"
+  regelinterval:
+    name: "regelinterval"
+  doel_netvermogen:
+    name: "doel netvermogen"
+  hysterese:
+    name: "hysterese"
+  hysterese_ontladen:
+    name: "Hysterese ontladen (W per fase)"
+    description: "Toegestane resterende afname bij automatisch ontladen."
+  hysterese_laden:
+    name: "Hysterese laden (W per fase)"
+    description: "Toegestane resterende afname bij automatisch laden."
+  max_laadvermogen:
+    name: "max laadvermogen"
+  max_ontlaadvermogen:
+    name: "max ontlaadvermogen"
+  opstartvertraging:
+    name: "opstartvertraging"
+  modbus_timeout:
+    name: "modbus timeout"
+  readback_eerste_wachttijd:
+    name: "readback eerste wachttijd"
+  readback_pogingen:
+    name: "readback pogingen"
+  meetleeftijd:
+    name: "meetleeftijd"
+  laadpaal_rustgrens:
+    name: "laadpaal rustgrens"
+  accu_1:
+    name: "Accu 1 – fase L2"
+    fields:
+      accu_naam:
+        name: "accu naam"
+      host:
+        name: "host"
+      port:
+        name: "port"
+      unit_id:
+        name: "unit id"
+      device_version:
+        name: "device version"
+      poll_snel_s:
+        name: "poll snel s"
+      poll_langzaam_s:
+        name: "poll langzaam s"
+      message_wait_milliseconds:
+        name: "message wait milliseconds"
+      p1_afname:
+        name: "p1 afname"
+      p1_teruglevering:
+        name: "p1 teruglevering"
+      accumeter:
+        name: "accumeter"
+      accumeter_teken:
+        name: "accumeter teken"
+      meter_extra:
+        name: "meter extra"
+  accu_2:
+    name: "Accu 2 – fase L1"
+    fields:
+      accu_naam:
+        name: "accu naam"
+      host:
+        name: "host"
+      port:
+        name: "port"
+      unit_id:
+        name: "unit id"
+      device_version:
+        name: "device version"
+      poll_snel_s:
+        name: "poll snel s"
+      poll_langzaam_s:
+        name: "poll langzaam s"
+      message_wait_milliseconds:
+        name: "message wait milliseconds"
+      p1_afname:
+        name: "p1 afname"
+      p1_teruglevering:
+        name: "p1 teruglevering"
+      accumeter:
+        name: "accumeter"
+      accumeter_teken:
+        name: "accumeter teken"
+      meter_extra:
+        name: "meter extra"
+  accu_3:
+    name: "Accu 3 – fase L3"
+    fields:
+      accu_naam:
+        name: "accu naam"
+      host:
+        name: "host"
+      port:
+        name: "port"
+      unit_id:
+        name: "unit id"
+      device_version:
+        name: "device version"
+      poll_snel_s:
+        name: "poll snel s"
+      poll_langzaam_s:
+        name: "poll langzaam s"
+      message_wait_milliseconds:
+        name: "message wait milliseconds"
+      p1_afname:
+        name: "p1 afname"
+      p1_teruglevering:
+        name: "p1 teruglevering"
+      accumeter:
+        name: "accumeter"
+      accumeter_teken:
+        name: "accumeter teken"
+      meter_extra:
+        name: "meter extra"

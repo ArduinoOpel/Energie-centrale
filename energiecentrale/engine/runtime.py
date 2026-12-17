@@ -8,6 +8,7 @@ import math
 import os
 import threading
 import time
+import urllib.request
 from pathlib import Path
 from types import SimpleNamespace
 from copy import deepcopy
@@ -23,6 +24,7 @@ from .export_policy import allocate, local_target
 LOG=logging.getLogger("energiecentrale.regeling")
 DATA=Path("/data/energiecentrale_config.json")
 CONFIG_ROOT=Path("/homeassistant")
+OPTIONS=Path("/data/options.json")
 LEGACY_DOMAINS={"energie_balans","accu_balans","marstek_modbus"}
 
 
@@ -103,15 +105,109 @@ def save_data(data):
     os.replace(tmp,DATA)
 
 
-def load_data():
+def previous_data():
     if DATA.exists():
-        return json.loads(DATA.read_text(encoding="utf-8")),False
+        data=json.loads(DATA.read_text(encoding="utf-8"))
+        if len(data.get("config",{}).get("fasen",[]))==3 and all(row.get("host") for row in data["config"]["fasen"]):
+            return data,True
+        # A previous incomplete import may be retried if the integration is still present.
+        try:
+            old,found=import_existing()
+            if found and all(row.get("host") for row in old["config"]["fasen"]):
+                return old,True
+        except Exception:
+            pass
+        return data,True
     try:
-        data,imported=import_existing()
+        return import_existing()
     except Exception:
-        data,imported=default_config(),False
-    save_data(data)
-    return data,imported
+        return default_config(),False
+
+
+def to_options(data):
+    template=default_config()
+    cfg=data["config"]
+    opts={"importeer_bestaande_configuratie":False}
+    for key in ("active","mqtt_discovery","extra_diagnostics"):
+        opts[key]=bool(data.get(key,template[key]))
+    for key,default in template["config"].items():
+        if key!="fasen":opts[key]=cfg.get(key,default)
+    for i,(base,row) in enumerate(zip(template["config"]["fasen"],cfg["fasen"]),1):
+        opts["accu_"+str(i)]={key:deepcopy(row.get(key,value)) for key,value in base.items()}
+        group=opts["accu_"+str(i)]
+        group["meter_extra"]={k:str((row.get("meter_extra") or {}).get(k,v) or "") for k,v in base["meter_extra"].items()}
+        for key,value in base.items():
+            if isinstance(value,str):group[key]=str(group[key] or "")
+    for key,spec in SETTINGS.items():
+        value=valid_value(key,data.get("settings",{}).get(key,spec.default))
+        if value is None:value=spec.default
+        opts[key]=float(value) if key=="readback_eerste_wachttijd" else int(value)
+    return opts
+
+
+def from_options(opts,previous):
+    data=default_config()
+    for key in ("active","mqtt_discovery","extra_diagnostics"):
+        data[key]=opts.get(key,data[key])
+    for key in data["config"]:
+        if key!="fasen" and key in opts:data["config"][key]=opts[key]
+    for i,row in enumerate(data["config"]["fasen"],1):
+        supplied=opts.get("accu_"+str(i),{})
+        for key in row:
+            if key in supplied:row[key]=deepcopy(supplied[key])
+    for key in SETTINGS:
+        if key in opts:data["settings"][key]=opts[key]
+    clean=validate_input(data)
+    clean["manual"]=deepcopy(previous.get("manual",clean["manual"]))
+    return clean
+
+
+def persist_options(opts):
+    req=urllib.request.Request("http://supervisor/addons/self/options",
+        data=json.dumps({"options":opts}).encode(),
+        headers={"Authorization":"Bearer "+os.environ["SUPERVISOR_TOKEN"],"Content-Type":"application/json"},
+        method="POST")
+    with urllib.request.urlopen(req,timeout=10) as response:
+        result=json.load(response)
+    if result.get("result")!="ok":raise RuntimeError("Supervisor heeft de import niet bevestigd")
+
+
+def load_data():
+    # The Supervisor options are now authoritative. Old JSON is only a local
+    # migration source and storage for the existing manual power sliders.
+    try:
+        previous,found=previous_data()
+    except Exception:
+        previous,found=default_config(),False
+    try:
+        opts=json.loads(OPTIONS.read_text(encoding="utf-8"))
+        if opts.get("importeer_bestaande_configuratie",True):
+            if found:
+                opts=to_options(previous)
+            else:
+                opts=dict(opts,importeer_bestaande_configuratie=False)
+            # Never reactivate an unverified legacy configuration.
+            if opts.get("active") and not legacy_off():
+                opts["active"]=False
+            try:
+                data=from_options(opts,previous)
+            except ValueError:
+                opts["active"]=False
+                data=from_options(opts,previous)
+            persist_options(opts)
+            LOG.info("Configuratie lokaal overgenomen in het Home Assistant app-tabblad")
+            save_data(data)
+            return data,found
+        data=from_options(opts,previous)
+        save_data(data)
+        return data,False
+    except Exception as exc:
+        # Keep dashboard available and never start writes on failed validation
+        # or migration; the prior local settings remain intact for retry.
+        LOG.error("Add-onconfiguratie niet toegepast (%s). Controleer het tabblad Configuratie.",type(exc).__name__)
+        data=deepcopy(previous)
+        data["active"]=False
+        return data,False
 
 
 def validated(data):
@@ -143,7 +239,7 @@ def validate_input(data):
     for key in ("active","mqtt_discovery","extra_diagnostics"):
         clean[key]=data.get(key) is True
     clean["config"]["koppelingen_bevestigd"]=cfg.get("koppelingen_bevestigd") is True
-    if all(r.get("host") for r in clean["config"]["fasen"]) or clean["active"]:
+    if clean["active"]:
         validated(clean)
     if clean["active"] and (not clean["config"]["koppelingen_bevestigd"] or not legacy_off()):
         raise ValueError("Bevestig de koppelingen en schakel de oude accu-integraties eerst uit")
@@ -421,7 +517,7 @@ class Controller:
                 try:w,_=read_w(self.hass,self.data["config"][key])
                 except Exception:w=None
                 add(f"sensor.energie_balans_zonnepanelen_l{i}_vermogen",w,{"unit_of_measurement":"W","device_class":"power","state_class":"measurement"})
-            add("sensor.energie_balans_softwareversie","2.0.0",{"laadpaalmeter":self.data["config"]["laadpaalmeter"]})
+            add("sensor.energie_balans_softwareversie","2.0.1",{"laadpaalmeter":self.data["config"]["laadpaalmeter"]})
             add("button.energie_balans_regelaar_opnieuw_starten","unknown")
             for key,s in SETTINGS.items():
                 add("number.energie_balans_instelling_"+key,self.data["settings"][key],
@@ -491,7 +587,7 @@ class Controller:
         if domain=="number" and action=="set_value" and eid.startswith("number.energie_balans_instelling_"):
             key=eid.rsplit("instelling_",1)[1]
             if key not in SETTINGS or (val:=valid_value(key,params.get("value"))) is None:raise ValueError("Ongeldige regelinstelling")
-            self.data["settings"][key]=val;save_data(self.data);return
+            raise ValueError("Wijzig regelinstellingen in het tabblad Configuratie van de add-on en herstart deze")
         for p in self.phases:
             prefix=f"{domain}.energie_balans_fase_{p.n}_"
             if not eid.startswith(prefix):continue

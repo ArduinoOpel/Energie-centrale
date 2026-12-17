@@ -1,3 +1,8 @@
+## 2.0.1
+- Alle instellingen in het officiële Home Assistant-configuratietabblad van de add-on, niet in het dashboard.
+- Lokale eenmalige import uit de bestaande installatie of versie 2.0.0. Na opslaan de add-on herstarten.
+- Geen wijziging aan bestaande accuregeling of historische metingen.
+
 ## 2.0.0
 - Lokale accuregelaar gebaseerd op Energie_balans 1.3.28.
 - Configuratiepagina met lokale import, afzonderlijke hysterese voor laden en ontladen, Modbus- en meterinstellingen.

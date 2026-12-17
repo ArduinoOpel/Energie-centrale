@@ -1,4 +1,3 @@
-import {configurationPage} from './configuration.js';
 import * as draw from './drawing.js';
 import {patchMarkup,suspendAnimations} from './patch.js';
 const $=id=>document.getElementById(id);
@@ -199,7 +198,7 @@ function buildRoom(id,isBattery){
 function buildBattery(){
  const p=buildRoom('accubediening',true);detailControlsStart=controls.length;batteryControls(surface(p,'battery',true));const status=el('div','panel');p.append(status);text(status,'h2','Automatische faseregeling – laatste opdracht/status');
  const rows=el('div');status.append(rows);controls.push(()=>{const arr=[1,2,3].map(i=>({i,name:valid(state['sensor.energie_balans_fase_'+i+'_accunaam'])?state['sensor.energie_balans_fase_'+i+'_accunaam'].state:'Accu '+i})).sort((a,b)=>a.name.localeCompare(b.name,'nl',{numeric:true}));patchMarkup(rows,arr.map(({i,name})=>'<p><b>'+safe(name)+'</b> · '+(state['binary_sensor.energie_balans_fase_'+i+'_auto']?.state==='on'?'Auto aan':'Auto uit')+' — '+safe(display('sensor.energie_balans_fase_'+i+'_status'))+'</p>').join(''))});
- surface(p,'batteryDetails');entityCard(p,config.settings);const expl=el('div','panel');p.append(expl);text(expl,'p',config.settingNote);text(expl,'p',config.powerNote.replace(/[#*]/g,''));
+ surface(p,'batteryDetails');const expl=el('div','panel');p.append(expl);text(expl,'p','Regelinstellingen: Instellingen → Apps → Energiecentrale → Configuratie.');text(expl,'p',config.powerNote.replace(/[#*]/g,''));
  const grid=el('div','three');p.append(grid);for(const col of config.powerCards)for(const card of col.cards)entityCard(grid,card)
 }
 function setText(node,value){const next=String(value);if(node.textContent!==next)node.textContent=next}
@@ -314,7 +313,6 @@ function refreshControls(){
  for(let i=start;i<end;i++){try{controls[i]()}catch(e){console.warn(e)}}
 }
 function render(){
- if(page==='configuratie')return;
  if(!initialized||!loaded||document.hidden||activePointers.size||Date.now()<resumeAt)return;
  const model=drawHeader();
  const room=rooms[page];
@@ -324,18 +322,16 @@ function render(){
  refreshControls()
 }
 function switchPage(value){
- if(!['energiecentrale','accubediening','laadpaal','technische-details','configuratie'].includes(value))return;page=value;setText($('page-status'),'');$('page-status').classList.remove('ok');
- for(const id of ['energiecentrale','accubediening','laadpaal','technische-details','configuratie'])$(id).hidden=id!==page;
+ if(!['energiecentrale','accubediening','laadpaal','technische-details'].includes(value))return;page=value;setText($('page-status'),'');$('page-status').classList.remove('ok');
+ for(const id of ['energiecentrale','accubediening','laadpaal','technische-details'])$(id).hidden=id!==page;
  
  for(const v of Object.values(views))suspendAnimations(v.root,v.host.closest('section')?.hidden===true);
  rooms[value]?.resize();
- if(value==='configuratie')configurationPage($('configuratie'),api,()=>switchPage('energiecentrale'));
  if(value==='laadpaal'){buildCar();refreshControls()}
  if(rooms[value]&&!online)refreshControls();
  window.scrollTo(0,0)
  render()
 }
-$('configuration-nav').onclick=()=>switchPage(page==='configuratie'?'energiecentrale':'configuratie');
 window.addEventListener('energy-nav',e=>switchPage(e.detail));
 document.addEventListener('pointerdown',e=>{if(e.composedPath().some(x=>x?.classList?.contains('scroll')))activePointers.add(e.pointerId)},{capture:true,passive:true});
 for(const event of ['pointerup','pointercancel'])document.addEventListener(event,e=>{if(activePointers.delete(e.pointerId))resumeAt=Date.now()+180},{capture:true,passive:true});

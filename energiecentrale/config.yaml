@@ -1,5 +1,5 @@
 name: Energiecentrale
-version: "2.0.0"
+version: "2.0.1"
 slug: energiecentrale
 description: Volledige 3D-energiecentrale, lokale accuregeling, configuratie, laadpaal en technische details.
 arch:
@@ -13,11 +13,177 @@ panel_icon: mdi:home-battery
 panel_title: Energiecentrale
 panel_admin: true
 homeassistant_api: true
-options: {}
-schema: {}
 map:
   - type: homeassistant_config
     read_only: true
 services:
   - mqtt:want
 timeout: 90
+options:
+  importeer_bestaande_configuratie: true
+  active: false
+  mqtt_discovery: true
+  extra_diagnostics: false
+  koppelingen_bevestigd: false
+  laadpaalmeter: "sensor.elektrameter_laadpaal_elektrameter_actief_vermogen_2"
+  zonnepanelen_totaal: "sensor.elektrameter_zonnepanelen_actief_vermogen"
+  laadpaalmeter_l1: "sensor.elektrameter_laadpaal_actief_vermogen_l1"
+  zonnepanelen_l1: "sensor.elektrameter_zonnepanelen_actief_vermogen_l1"
+  laadpaalmeter_l2: "sensor.elektrameter_laadpaal_actief_vermogen_l2"
+  zonnepanelen_l2: "sensor.elektrameter_zonnepanelen_actief_vermogen_l2"
+  laadpaalmeter_l3: "sensor.elektrameter_laadpaal_actief_vermogen_l3"
+  zonnepanelen_l3: "sensor.elektrameter_zonnepanelen_actief_vermogen_l3"
+  regelinterval: 10
+  doel_netvermogen: 5
+  hysterese: 10
+  hysterese_ontladen: 10
+  hysterese_laden: 10
+  max_laadvermogen: 2500
+  max_ontlaadvermogen: 2500
+  opstartvertraging: 20
+  modbus_timeout: 12
+  readback_eerste_wachttijd: 1
+  readback_pogingen: 3
+  meetleeftijd: 30
+  laadpaal_rustgrens: 5
+  accu_1:
+    accu_naam: "Accu 1"
+    host: ""
+    port: 502
+    unit_id: 1
+    device_version: "E v3"
+    poll_snel_s: 10
+    poll_langzaam_s: 60
+    message_wait_milliseconds: 80
+    p1_afname: "sensor.esp32_p1_meter_afname_l2"
+    p1_teruglevering: "sensor.esp32_p1_meter_teruglevering_l2"
+    accumeter: "sensor.thuisaccu_1_actief_vermogen"
+    accumeter_teken: 1
+    meter_extra:
+      spanning: "sensor.thuisaccu_1_spanning"
+      stroom: "sensor.thuisaccu_1_stroom"
+      frequentie: "sensor.thuisaccu_1_frequentie"
+      afgenomen_energie: "sensor.thuisaccu_1_afgenomen_energie"
+      teruggeleverde_energie: "sensor.thuisaccu_1_teruggeleverde_energie"
+  accu_2:
+    accu_naam: "Accu 2"
+    host: ""
+    port: 502
+    unit_id: 1
+    device_version: "E v3"
+    poll_snel_s: 10
+    poll_langzaam_s: 60
+    message_wait_milliseconds: 80
+    p1_afname: "sensor.esp32_p1_meter_afname_l1"
+    p1_teruglevering: "sensor.esp32_p1_meter_teruglevering_l1"
+    accumeter: "sensor.thuisaccu_2_actief_vermogen"
+    accumeter_teken: 1
+    meter_extra:
+      spanning: "sensor.thuisaccu_2_spanning"
+      stroom: "sensor.thuisaccu_2_stroom"
+      frequentie: "sensor.thuisaccu_2_frequentie"
+      afgenomen_energie: "sensor.thuisaccu_2_afgenomen_energie"
+      teruggeleverde_energie: "sensor.thuisaccu_2_teruggeleverde_energie"
+  accu_3:
+    accu_naam: "Accu 3"
+    host: ""
+    port: 502
+    unit_id: 1
+    device_version: "E v3"
+    poll_snel_s: 10
+    poll_langzaam_s: 60
+    message_wait_milliseconds: 80
+    p1_afname: "sensor.esp32_p1_meter_afname_l3"
+    p1_teruglevering: "sensor.esp32_p1_meter_teruglevering_l3"
+    accumeter: "sensor.thuisaccu_3_actief_vermogen"
+    accumeter_teken: 1
+    meter_extra:
+      spanning: "sensor.thuisaccu_3_spanning"
+      stroom: "sensor.thuisaccu_3_stroom"
+      frequentie: "sensor.thuisaccu_3_frequentie"
+      afgenomen_energie: "sensor.thuisaccu_3_afgenomen_energie"
+      teruggeleverde_energie: "sensor.thuisaccu_3_teruggeleverde_energie"
+schema:
+  importeer_bestaande_configuratie: "bool"
+  active: "bool"
+  mqtt_discovery: "bool"
+  extra_diagnostics: "bool"
+  koppelingen_bevestigd: "bool"
+  laadpaalmeter: "str"
+  zonnepanelen_totaal: "str"
+  laadpaalmeter_l1: "str"
+  zonnepanelen_l1: "str"
+  laadpaalmeter_l2: "str"
+  zonnepanelen_l2: "str"
+  laadpaalmeter_l3: "str"
+  zonnepanelen_l3: "str"
+  regelinterval: "int(2,60)"
+  doel_netvermogen: "int(0,100)"
+  hysterese: "int(0,100)"
+  hysterese_ontladen: "int(0,100)"
+  hysterese_laden: "int(0,100)"
+  max_laadvermogen: "int(0,2500)"
+  max_ontlaadvermogen: "int(0,2500)"
+  opstartvertraging: "int(5,120)"
+  modbus_timeout: "int(3,30)"
+  readback_eerste_wachttijd: "float(0.5,3.5)"
+  readback_pogingen: "int(1,5)"
+  meetleeftijd: "int(10,120)"
+  laadpaal_rustgrens: "int(0,25)"
+  accu_1:
+    accu_naam: "str"
+    host: "str"
+    port: "port"
+    unit_id: "int(1,255)"
+    device_version: "list(E v1/v2|E v3|D|A)"
+    poll_snel_s: "int(1,3600)"
+    poll_langzaam_s: "int(1,3600)"
+    message_wait_milliseconds: "int(80,5000)"
+    p1_afname: "str"
+    p1_teruglevering: "str"
+    accumeter: "str"
+    accumeter_teken: "int(-1,1)"
+    meter_extra:
+      spanning: "str"
+      stroom: "str"
+      frequentie: "str"
+      afgenomen_energie: "str"
+      teruggeleverde_energie: "str"
+  accu_2:
+    accu_naam: "str"
+    host: "str"
+    port: "port"
+    unit_id: "int(1,255)"
+    device_version: "list(E v1/v2|E v3|D|A)"
+    poll_snel_s: "int(1,3600)"
+    poll_langzaam_s: "int(1,3600)"
+    message_wait_milliseconds: "int(80,5000)"
+    p1_afname: "str"
+    p1_teruglevering: "str"
+    accumeter: "str"
+    accumeter_teken: "int(-1,1)"
+    meter_extra:
+      spanning: "str"
+      stroom: "str"
+      frequentie: "str"
+      afgenomen_energie: "str"
+      teruggeleverde_energie: "str"
+  accu_3:
+    accu_naam: "str"
+    host: "str"
+    port: "port"
+    unit_id: "int(1,255)"
+    device_version: "list(E v1/v2|E v3|D|A)"
+    poll_snel_s: "int(1,3600)"
+    poll_langzaam_s: "int(1,3600)"
+    message_wait_milliseconds: "int(80,5000)"
+    p1_afname: "str"
+    p1_teruglevering: "str"
+    accumeter: "str"
+    accumeter_teken: "int(-1,1)"
+    meter_extra:
+      spanning: "str"
+      stroom: "str"
+      frequentie: "str"
+      afgenomen_energie: "str"
+      teruggeleverde_energie: "str"
