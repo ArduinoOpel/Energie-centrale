@@ -45,4 +45,4 @@ def in_rest_zone(net,settings,mode=None):
     if mode in ('charge','discharge'):
         key='hysterese_laden' if mode=='charge' else 'hysterese_ontladen'
         return 0 < net <= settings.get(key,settings['hysterese'])
-    return 0 <= net <= min(settings.get('hysterese_laden',10),settings.get('hysterese_ontladen',10))
+    return 0 < net <= min(settings.get('hysterese_laden',10),settings.get('hysterese_ontladen',10))

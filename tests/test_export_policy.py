@@ -51,7 +51,7 @@ class CycleTests(unittest.IsolatedAsyncioTestCase):
         self.measurements(5,-204)
         await self.p.cycle()
         self.assertEqual(self.c.writes,[])
-        self.assertIn("ontladen � 200 W � Netafname 5 W � binnen rustzone",self.p.status)
+        self.assertIn("ontladen · 200 W · Netafname 5 W · binnen rustzone",self.p.status)
     async def test_manual_discharge_at_selected_power(self):
         self.measurements(100,0)
         with patch.object(mod.asyncio,"sleep",no_sleep):

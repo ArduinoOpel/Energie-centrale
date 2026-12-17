@@ -270,7 +270,7 @@ class Controller:
 
     def snapshot(self):
         with self.lock:
-            return dict(self.snap) if self.running or self.pending_restart and self.phases else {}
+            return dict(self.snap) if self.running else {}
 
     def writes_allowed(self):
         return self.running and not self.closing and legacy_off()
@@ -394,6 +394,8 @@ class Controller:
                 {"p1_fase":physical,"p1_afname":p.pin,"p1_teruglevering":p.pout,"accu_nummer":p.n})
             add("sensor."+prefix+"status",p.status[:255],{"modus":p.mode,"p1_fase":physical,
                 "p1_afname":p.pin,"p1_teruglevering":p.pout,"accumeter":p.meter,"laadpaalmeter_fase":p.ev,
+                "laadpaal_vermogen_w":p.last_ev_w,"p1_netvermogen_w":p.last_physical_net,
+                "netvermogen_excl_laadpaal_w":p.last_physical_net-p.last_ev_w if p.last_physical_net is not None and p.last_ev_w is not None else None,
                 "laatste_correctie":p.last,"opdracht_in_behandeling":p.pending_request})
             add("binary_sensor."+prefix+"auto",self.running and p.mode=="auto")
             add("binary_sensor."+prefix+"modbus_connection",c.last_update_success,{"device_class":"connectivity"})
