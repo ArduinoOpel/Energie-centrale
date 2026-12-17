@@ -17,6 +17,7 @@ from modbus_connection.pymodbus import ModbusConnection
 from .const import MODELS
 from .configuration import defaults as config_defaults, validate_config, configured_phase, infer_extra, EV_KEYS, PV_KEYS, EXTRA_KEYS, validate_phase
 from .settings import defaults as setting_defaults, SETTINGS, valid_value
+from .daily_meters import DailyMeters, defaults as daily_defaults, validate as validate_daily
 from .catalog import DESCRIPTIONS, required_fields, DASHBOARD_KEYS
 from .regulator import Phase, HomeAssistantError, read_w
 from .export_policy import allocate, local_target
@@ -42,7 +43,7 @@ def default_config():
         cfg[key]=f"sensor.elektrameter_laadpaal_actief_vermogen_l{i}"
     return {"config":cfg,"settings":setting_defaults(),"active":False,
             "mqtt_discovery":True,"mqtt":{"host":"","port":1883,"username":"","password":"","tls":False},"extra_diagnostics":False,
-            "manual":[{"charge":2500,"discharge":2500} for _ in range(3)]}
+            "dagtellers":daily_defaults(),"manual":[{"charge":2500,"discharge":2500} for _ in range(3)]}
 
 
 def entries():
@@ -131,6 +132,7 @@ def to_options(data):
     for key in ("active","mqtt_discovery","extra_diagnostics"):
         opts[key]=bool(data.get(key,template[key]))
     opts["mqtt"]={**template["mqtt"],**(data.get("mqtt") or {})}
+    opts["dagtellers"]={**template["dagtellers"],**(data.get("dagtellers") or {})}
     for key,default in template["config"].items():
         if key!="fasen":opts[key]=cfg.get(key,default)
     for i,(base,row) in enumerate(zip(template["config"]["fasen"],cfg["fasen"]),1):
@@ -151,6 +153,7 @@ def from_options(opts,previous):
     for key in ("active","mqtt_discovery","extra_diagnostics"):
         data[key]=opts.get(key,data[key])
     data["mqtt"]={**data["mqtt"],**(opts.get("mqtt") or {})}
+    data["dagtellers"]={**data["dagtellers"],**(opts.get("dagtellers") or {})}
     for key in data["config"]:
         if key!="fasen" and key in opts:data["config"][key]=opts[key]
     for i,row in enumerate(data["config"]["fasen"],1):
@@ -207,8 +210,10 @@ def load_data(ha=None):
             if found:
                 if not previous.get("active") and not legacy_off():live_settings(previous,ha)
                 new_mqtt=opts.get("mqtt") or {}
+                new_daily=opts.get("dagtellers") or {}
                 opts=to_options(previous)
                 if new_mqtt.get("host"):opts["mqtt"]=new_mqtt
+                if new_daily:opts["dagtellers"]=new_daily
             else:
                 opts=dict(opts,importeer_bestaande_configuratie=False)
             # Never reactivate an unverified legacy configuration.
@@ -273,6 +278,7 @@ def validate_input(data):
     if type(port) is not int or not 1<=port<=65535:raise ValueError("Ongeldige MQTT-poort")
     clean["mqtt"]["port"]=port
     clean["mqtt"]["tls"]=mqtt_cfg.get("tls") is True
+    clean["dagtellers"]=validate_daily(data.get("dagtellers",daily_defaults()))
     clean["config"]["koppelingen_bevestigd"]=cfg.get("koppelingen_bevestigd") is True
     if clean["active"]:
         validated(clean)
@@ -385,7 +391,8 @@ class Controller:
     def __init__(self,ha):
         self.ha=ha;self.hass=HassStates()
         self.data,self.imported=load_data(ha)
-        self.lock=threading.RLock();self.snap={}
+        self.lock=threading.RLock();self.snap={};self.daily_snap={};self.daily_bridge=None
+        self.daily=DailyMeters(self.data.get("dagtellers",daily_defaults()),ha)
         self.running=False;self.pending_restart=False;self.message="Regeling uitgeschakeld"
         self.phases=[];self.connections=[];self.last_tick=0;self.plan={};self.plan_at=0
         self.loop=None;self.bridge=None;self.closing=False;self.jobs={};self.paused=False;self.config_lock=threading.Lock()
@@ -401,7 +408,7 @@ class Controller:
 
     def snapshot(self):
         with self.lock:
-            return dict(self.snap) if self.running else {}
+            return {**(self.snap if self.running else {}),**self.daily_snap}
 
     def writes_allowed(self):
         return self.running and not self.closing and legacy_off()
@@ -424,6 +431,18 @@ class Controller:
                 self.hass.online=False
                 self.hass.states={}
             await asyncio.sleep(1)
+
+    async def refresh_daily(self):
+        while not self.closing:
+            if self.hass.online:
+                try:
+                    dashboard,mqtt=await asyncio.to_thread(self.daily.update,self.hass.states.copy())
+                    with self.lock:self.daily_snap=dashboard
+                    if self.daily_bridge:self.daily_bridge.publish(mqtt)
+                except Exception as exc:
+                    LOG.warning("Dagtellers niet bijgewerkt (%s)",type(exc).__name__)
+            elif self.daily_bridge:self.daily_bridge.publish({})
+            await asyncio.sleep(2)
 
     async def init_devices(self):
         cfg=validated(self.data)
@@ -451,6 +470,10 @@ class Controller:
 
     async def run(self):
         ha_task=asyncio.create_task(self.refresh_ha())
+        if self.data["mqtt_discovery"] and self.daily.config["publiceer_mqtt"]:
+            from .mqtt_bridge import MQTTBridge
+            self.daily_bridge=MQTTBridge(self,root="energiecentrale/dagtellers",client_id="energiecentrale-dagtellers")
+        daily_task=asyncio.create_task(self.refresh_daily())
         try:
             if self.data["active"]:
                 try:await self.init_devices()
@@ -468,8 +491,9 @@ class Controller:
                 self.make_snapshot()
                 await asyncio.sleep(1)
         finally:
-            ha_task.cancel()
-            await asyncio.gather(ha_task,return_exceptions=True)
+            ha_task.cancel();daily_task.cancel()
+            await asyncio.gather(ha_task,daily_task,return_exceptions=True)
+            if self.daily_bridge:self.daily_bridge.close()
             await asyncio.gather(*self.jobs.values(),return_exceptions=True)
             if self.bridge:self.bridge.close()
             await asyncio.gather(*(p.coordinator.device.modbus_unit.disconnect() for p in self.phases),return_exceptions=True)
@@ -552,7 +576,7 @@ class Controller:
                 try:w,_=read_w(self.hass,self.data["config"][key])
                 except Exception:w=None
                 add(f"sensor.energie_balans_zonnepanelen_l{i}_vermogen",w,{"unit_of_measurement":"W","device_class":"power","state_class":"measurement"})
-            add("sensor.energie_balans_softwareversie","2.0.3",{"laadpaalmeter":self.data["config"]["laadpaalmeter"]})
+            add("sensor.energie_balans_softwareversie","2.0.4",{"laadpaalmeter":self.data["config"]["laadpaalmeter"]})
             add("button.energie_balans_regelaar_opnieuw_starten","unknown")
             for key,s in SETTINGS.items():
                 add("number.energie_balans_instelling_"+key,self.data["settings"][key],

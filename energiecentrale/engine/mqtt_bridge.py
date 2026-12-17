@@ -22,7 +22,8 @@ def broker_settings(local):
 
 
 class MQTTBridge:
-    def __init__(self,owner):
+    def __init__(self,owner,root=ROOT,client_id="energiecentrale-accu"):
+        self.root=root;self.client_id=client_id
         self.owner=owner;self.connected=threading.Event();self.cache={};self.configs={};self.commands={}
         self.client=None
         self.stop_event=threading.Event()
@@ -35,11 +36,11 @@ class MQTTBridge:
                 local=self.owner.data.get("mqtt") or {}
                 s=broker_settings(local)
                 if self.stop_event.is_set():return
-                c=mqtt.Client(mqtt.CallbackAPIVersion.VERSION2,client_id="energiecentrale-accu",
+                c=mqtt.Client(mqtt.CallbackAPIVersion.VERSION2,client_id=self.client_id,
                               protocol=mqtt.MQTTv31 if s.get("protocol")=="3.1" else mqtt.MQTTv311)
                 if s.get("username"):c.username_pw_set(s["username"],s.get("password"))
                 if s.get("ssl"):c.tls_set()
-                c.will_set(ROOT+"/availability","offline",qos=1,retain=True)
+                c.will_set(self.root+"/availability","offline",qos=1,retain=True)
                 c.on_connect=self.on_connect;c.on_disconnect=self.on_disconnect;c.on_message=self.on_message
                 c.on_connect_fail=self.on_connect_fail
                 c.reconnect_delay_set(min_delay=1,max_delay=30)
@@ -62,7 +63,7 @@ class MQTTBridge:
             return
         LOG.info("MQTT verbonden; Discovery wordt gepubliceerd")
         self.cache.clear();self.configs.clear();self.connected.set()
-        c.subscribe(ROOT+"/set/+",qos=1)
+        if self.root==ROOT:c.subscribe(self.root+"/set/+",qos=1)
 
     def on_disconnect(self,c,u,flags,reason,properties):
         self.connected.clear()
@@ -96,15 +97,15 @@ class MQTTBridge:
     def publish(self,snapshot):
         if not self.client or not self.connected.is_set():return
         if not snapshot:
-            self.send(ROOT+"/availability","offline");return
+            self.send(self.root+"/availability","offline");return
         for eid,s in snapshot.items():
             domain,obj=eid.split(".",1)
             key=domain+"_"+obj
-            base=ROOT+"/"+key
+            base=self.root+"/"+key
             attrs={k:v for k,v in s["attributes"].items() if v is not None}
             config={**discovery_presentation(eid,self.owner.data.get("config",{})),
                     "unique_id":"energiecentrale_"+key,"default_entity_id":eid,
-                    "availability":[{"topic":ROOT+"/availability"},{"topic":base+"/available"}],
+                    "availability":[{"topic":self.root+"/availability"},{"topic":base+"/available"}],
                     "availability_mode":"all","json_attributes_topic":base+"/attributes"}
             if domain!="button":config["state_topic"]=base+"/state"
             if domain in ("sensor","number"):
@@ -113,7 +114,7 @@ class MQTTBridge:
             if domain=="sensor" and attrs.get("state_class"):config["state_class"]=attrs["state_class"]
             if domain in ("binary_sensor","switch"):config.update(payload_on="on",payload_off="off")
             if domain in ("number","select","switch","button"):
-                topic=ROOT+"/set/"+key
+                topic=self.root+"/set/"+key
                 config["command_topic"]=topic;self.commands[topic]=eid
                 if domain=="number":config.update(min=attrs.get("min",0),max=attrs.get("max",2500),step=attrs.get("step",50),mode="box")
                 if domain=="select":config["options"]=attrs.get("options",[])
@@ -125,13 +126,13 @@ class MQTTBridge:
             self.send(base+"/available","online" if domain=="button" or s["state"]!="unavailable" else "offline")
             self.send(base+"/attributes",json.dumps(attrs,ensure_ascii=False,sort_keys=True))
             if domain!="button" and s["state"]!="unavailable":self.send(base+"/state",s["state"])
-        self.send(ROOT+"/availability","online")
+        self.send(self.root+"/availability","online")
 
     def close(self):
         self.stop_event.set()
         self.worker.join(timeout=12)
         if self.client:
             if self.connected.is_set():
-                try:self.client.publish(ROOT+"/availability","offline",qos=1,retain=True).wait_for_publish(2)
+                try:self.client.publish(self.root+"/availability","offline",qos=1,retain=True).wait_for_publish(2)
                 except Exception:pass
             self.client.disconnect();self.client.loop_stop()

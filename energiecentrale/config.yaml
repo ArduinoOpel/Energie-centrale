@@ -1,5 +1,5 @@
 name: Energiecentrale
-version: "2.0.3"
+version: "2.0.4"
 slug: energiecentrale
 description: Volledige 3D-energiecentrale, lokale accuregeling, configuratie, laadpaal en technische details.
 arch:
@@ -20,6 +20,16 @@ services:
   - mqtt:want
 timeout: 90
 options:
+  dagtellers:
+    publiceer_mqtt: false
+    tijdzone: "Europe/Amsterdam"
+    accu_1_geladen_dag: "sensor.thuisaccu_1_afgenomen_energie_2"
+    accu_1_ontladen_dag: "sensor.thuisaccu_1_teruggeleverde_energie_2"
+    accu_2_geladen_dag: "sensor.thuisaccu_2_afgenomen_energie_2"
+    accu_2_ontladen_dag: "sensor.thuisaccu_2_teruggeleverde_energie_2"
+    accu_3_geladen_dag: "sensor.thuisaccu_3_afgenomen_energie_2"
+    accu_3_ontladen_dag: "sensor.thuisaccu_3_teruggeleverde_energie_2"
+    pv_opwek_dag: "sensor.elektrameter_zonnepanelen_afgenomen_energie"
   importeer_bestaande_configuratie: true
   active: false
   mqtt_discovery: true
@@ -110,6 +120,16 @@ options:
       afgenomen_energie: "sensor.thuisaccu_3_afgenomen_energie"
       teruggeleverde_energie: "sensor.thuisaccu_3_teruggeleverde_energie"
 schema:
+  dagtellers:
+    publiceer_mqtt: bool
+    tijdzone: str
+    accu_1_geladen_dag: str
+    accu_1_ontladen_dag: str
+    accu_2_geladen_dag: str
+    accu_2_ontladen_dag: str
+    accu_3_geladen_dag: str
+    accu_3_ontladen_dag: str
+    pv_opwek_dag: str
   importeer_bestaande_configuratie: "bool"
   active: "bool"
   mqtt_discovery: "bool"

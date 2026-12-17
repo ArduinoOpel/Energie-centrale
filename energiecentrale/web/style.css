@@ -110,3 +110,15 @@ html{overflow-y:auto;scrollbar-gutter:stable}
 #page-status.ok{color:#69e8ad}
 .ev-crop{width:100%;min-width:960px;overflow:hidden}
 .ev-crop .ev-stage{margin-top:-4.485646%}
+
+/* Native, touch-friendly controls overlay the existing three battery plates;
+   no controls inside the live SVG and no rebuild on data refresh. */
+#energiecentrale{position:relative}
+.overview-accu-control{position:absolute;z-index:5;bottom:24.65%;width:13.6%;min-height:0;display:grid;grid-template-columns:1fr;gap:clamp(2px,.21vw,4px);padding:clamp(4px,.45vw,8px);background:linear-gradient(180deg,#193849,#071a25 35%,#061620 85%,#102b39);border:1px solid #7998a8;border-radius:clamp(7px,.65vw,12px);box-shadow:inset 0 1px 3px #bbecff77,0 0 .45em #2ebafd24;font-size:clamp(9px,.86vw,15px);line-height:1.15;touch-action:manipulation}
+.overview-accu-control[data-rank="0"]{left:54.2%}.overview-accu-control[data-rank="1"]{left:68.3%}.overview-accu-control[data-rank="2"]{left:82.4%}
+.overview-accu-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:1.12em;color:#e5f5ff}
+.overview-accu-metrics{display:flex;align-items:center;justify-content:space-between;gap:3px;font-weight:600;white-space:nowrap}.overview-accu-metrics strong{color:#65ed9d;font-size:1.45em}.overview-accu-metrics strong.low{color:#ff786a}.overview-accu-metrics span{color:#d8f1ff}
+.overview-accu-control .eb-manual-row{display:grid;grid-template-columns:1fr auto;align-items:center;gap:0 4px;color:#c6e5f4}.overview-accu-control .eb-manual-row input{grid-column:1/-1;grid-row:2;width:100%;margin:1px 0;min-width:0;height:clamp(17px,1.3vw,25px);accent-color:#36d6ef;touch-action:pan-y}.overview-accu-control .eb-manual-row output{grid-column:2;grid-row:1;color:#83e8ff;font-weight:600;white-space:nowrap}
+.overview-mode-select{width:100%;min-width:0;min-height:clamp(25px,1.8vw,33px);border:1px solid #6f9bb2;border-radius:6px;padding:2px 6px;background:#0a2637;color:#e9f8ff;font:600 1em Arial,sans-serif;cursor:pointer}
+.overview-mode-select:disabled{opacity:.55}
+@media (max-width:799px) and (orientation:portrait),(max-width:559px){.overview-accu-control{bottom:52.55%;width:30.8%;font-size:clamp(9px,2.1vw,12px);padding:4px;gap:2px}.overview-accu-control[data-rank="0"]{left:2.5%}.overview-accu-control[data-rank="1"]{left:34.38%}.overview-accu-control[data-rank="2"]{left:66.25%}}

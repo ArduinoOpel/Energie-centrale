@@ -1,3 +1,10 @@
+## 2.0.4
+- Directe accubediening op het 3D-overzicht: twee handmatige vermogensschuifregelaars boven het bedrijfsmodus-keuzemenu in elk accuvak.
+- Zeven persistente energiedagtellers met lokale middernachtreset, instelbare bronentiteiten en overname van bestaande YAML-dagstanden.
+- Dagtellers werken ook zonder actieve accuregelaar. MQTT-publicatie wordt pas handmatig vrijgegeven na verwijderen van de oude YAML-tellers.
+- Bij ontbrekende Recorder-beginstand telt de add-on vanaf de eerste geldige meting en markeert de dagstand als onvolledig.
+- MQTT-entiteits-ID's worden aangevraagd met dezelfde namen; oude registraties worden niet automatisch verwijderd.
+
 ## 2.0.3
 - MQTT-apparaten per afzonderlijke accu en fysieke fase, algemene regeling en PV-meters.
 - Nederlandse entiteitsnamen, technische waarden onder Diagnose of Configuratie.

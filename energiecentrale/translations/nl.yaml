@@ -1,4 +1,26 @@
 configuration:
+  dagtellers:
+    name: Dagtellers energie
+    description: De bronentiteiten zijn cumulatieve energiemeters. Zet MQTT-publicatie pas aan nadat de oude YAML-dagtellers zijn verwijderd en Home Assistant opnieuw is gestart.
+    fields:
+      publiceer_mqtt:
+        name: Publiceer dagtellers via MQTT
+      tijdzone:
+        name: Tijdzone dagelijkse reset
+      accu_1_geladen_dag:
+        name: Accu 1 – bron geladen energie
+      accu_1_ontladen_dag:
+        name: Accu 1 – bron ontladen energie
+      accu_2_geladen_dag:
+        name: Accu 2 – bron geladen energie
+      accu_2_ontladen_dag:
+        name: Accu 2 – bron ontladen energie
+      accu_3_geladen_dag:
+        name: Accu 3 – bron geladen energie
+      accu_3_ontladen_dag:
+        name: Accu 3 – bron ontladen energie
+      pv_opwek_dag:
+        name: Zonnepanelen – bron opgewekte energie
   importeer_bestaande_configuratie:
     name: "Bestaande instellingen importeren"
     description: "Eenmalig de bestaande lokale configuratie overnemen. Wordt na succesvolle import automatisch uitgezet."

@@ -52,8 +52,8 @@ function surface(parent,name,scroll=false){
  const root=el('div','canvas');root.id='dashboard';wrap.append(root);root.hass=hass;
  root.addEventListener('hass-more-info',e=>info(e.detail.entityId));views[name]={host,root,wrap};return views[name]
 }
-const controls=[];
-function numberControl(parent,id,label,range=true,manual=false){
+const controls=[],overviewUpdates=[],overviewCards=[];
+function numberControl(parent,id,label,range=true,manual=false,updates=controls){
  const input=el('input');input.type=range?'range':'number';input.dataset.entity=id;input.setAttribute('aria-label',label);
  const out=el('output');const box=el('label',manual?'eb-manual-row':'');
  if(manual){text(box,'span',label);box.append(input,out)}
@@ -70,7 +70,49 @@ function numberControl(parent,id,label,range=true,manual=false){
  input.addEventListener('pointercancel',()=>{editing=false;update()});
  input.addEventListener('blur',()=>{editing=false;update()});
  input.addEventListener('change',async()=>{const value=Number(input.value);editing=false;pending=true;until=Date.now()+1500;try{await service('number','set_value',{entity_id:id,value})}catch(e){until=0;notice(e.message)}finally{pending=false;update()}});
- controls.push(update);update();return box
+ updates.push(update);update();return box
+}
+function buildOverviewControls(){
+ const host=$('energiecentrale');
+ for(let i=1;i<=3;i++){
+  const suffix='energie_balans_fase_'+i;
+  const card=el('div','overview-accu-control');card.hidden=true;host.append(card);
+  const title=text(card,'b','Accu '+i,'overview-accu-title');
+  const metrics=el('div','overview-accu-metrics');card.append(metrics);
+  const soc=text(metrics,'strong','— %'),power=text(metrics,'span','— kW');
+  numberControl(card,'number.'+suffix+'_manual_charge_power','Laden',true,true,overviewUpdates);
+  numberControl(card,'number.'+suffix+'_manual_discharge_power','Ontladen',true,true,overviewUpdates);
+  const select=el('select','overview-mode-select');select.setAttribute('aria-label','Bedrijfsmodus accu '+i);
+  for(const [value,label] of [['auto','Auto'],['charge','Laden'],['discharge','Ontladen'],['standby','Stand-by']]){
+   const option=text(select,'option',label);option.value=value;
+  }
+  card.append(select);
+  let pending=false;
+  select.addEventListener('change',async()=>{
+   const value=select.value;pending=true;select.disabled=true;
+   try{await service('energie_balans','accu_bedrijf',{accu:i,modus:value})}catch(e){notice(e.message||'Opdracht niet bevestigd')}finally{pending=false;updateMode()}
+  });
+  function updateMode(){
+   const auto=state['binary_sensor.'+suffix+'_auto'],rs=state['switch.'+suffix+'_rs485_control_mode'],forced=state['select.'+suffix+'_force_mode'],mode=state['select.'+suffix+'_modus'];
+   const current=valid(mode)?mode.state:auto?.state==='on'?'auto':forced?.state;
+   select.disabled=pending||!online||!valid(auto)||!valid(rs)||!valid(forced);
+   if(!pending&&current&&Array.from(select.options).some(o=>o.value===current))select.value=current;
+  }
+  overviewUpdates.push(updateMode);
+  overviewCards.push({i,card,title,soc,power});
+ }
+}
+function refreshOverviewControls(model){
+ const ready=!!views.overview?.root.querySelector('svg');
+ for(const [rank,b] of model.bat.entries()){
+  const ref=overviewCards[b.i];if(!ref)continue;
+  ref.card.hidden=!ready;ref.card.dataset.rank=String(rank);
+  setText(ref.title,b.naam);
+  setText(ref.soc,b.soc==null?'— %':Math.round(b.soc)+' %');
+  ref.soc.classList.toggle('low',b.soc!=null&&b.soc<15);
+  setText(ref.power,b.p==null?'— kW':(Math.abs(b.p)/1000).toLocaleString('nl-NL',{minimumFractionDigits:3,maximumFractionDigits:3})+' kW');
+ }
+ for(const update of overviewUpdates)update();
 }
 function switchControl(parent,id){
  const b=btn(parent,'Laadpaal',async()=>{const s=state[id]?.state;if(!['on','off'].includes(s))throw Error('Laadpaal onbekend');await service('switch',s==='on'?'turn_off':'turn_on',{entity_id:id})});
@@ -319,6 +361,7 @@ function render(){
  if(room){try{room.update(model)}catch(e){console.error(e);notice('Overzicht niet bijgewerkt')}}
  const names=page==='energiecentrale'?['overview']:!room?.details.open?[]:page==='accubediening'?['battery','batteryDetails']:['technical'];
  for(const name of names){const root=views[name].root;try{patchMarkup(root,draw[name].call(root,state,hass))}catch(e){console.error(name,e);notice('Weergave niet bijgewerkt')}}
+ if(page==='energiecentrale')refreshOverviewControls(model);
  refreshControls()
 }
 function switchPage(value){
@@ -336,8 +379,8 @@ window.addEventListener('energy-nav',e=>switchPage(e.detail));
 document.addEventListener('pointerdown',e=>{if(e.composedPath().some(x=>x?.classList?.contains('scroll')))activePointers.add(e.pointerId)},{capture:true,passive:true});
 for(const event of ['pointerup','pointercancel'])document.addEventListener(event,e=>{if(activePointers.delete(e.pointerId))resumeAt=Date.now()+180},{capture:true,passive:true});
 window.addEventListener('blur',()=>activePointers.clear());
-async function poll(){if(polling||document.hidden)return;polling=true;try{const d=await api('states');for(const id of Object.keys(state))if(!(id in d.states))delete state[id];Object.assign(state,d.states);online=d.online;loaded=true;$('connection').textContent=online?'● Live':'● HA niet bereikbaar';$('connection').classList.toggle('off',!online);render()}catch(e){online=false;$('connection').textContent='● Verbinding verbroken';$('connection').classList.add('off');drawHeader();refreshControls()}finally{polling=false}}
+async function poll(){if(polling||document.hidden)return;polling=true;try{const d=await api('states');for(const id of Object.keys(state))if(!(id in d.states))delete state[id];Object.assign(state,d.states);online=d.online;loaded=true;$('connection').textContent=online?'● Live':'● HA niet bereikbaar';$('connection').classList.toggle('off',!online);render()}catch(e){online=false;$('connection').textContent='● Verbinding verbroken';$('connection').classList.add('off');const m=drawHeader();if(page==='energiecentrale')refreshOverviewControls(m);refreshControls()}finally{polling=false}}
 document.addEventListener('visibilitychange',()=>{for(const v of Object.values(views))suspendAnimations(v.root,document.hidden||v.host.closest('section')?.hidden===true);if(!document.hidden)poll()});
 window.addEventListener('resize',()=>{cancelAnimationFrame(resizeFrame);resizeFrame=requestAnimationFrame(render)});
 config=await fetch('./config.json').then(r=>r.json());
-surface($('energiecentrale'),'overview');buildBattery();surface(buildRoom('technische-details',false),'technical');initialized=true;drawHeader();switchPage(page);poll();setInterval(poll,1000);
+surface($('energiecentrale'),'overview');buildOverviewControls();buildBattery();surface(buildRoom('technische-details',false),'technical');initialized=true;drawHeader();switchPage(page);poll();setInterval(poll,1000);

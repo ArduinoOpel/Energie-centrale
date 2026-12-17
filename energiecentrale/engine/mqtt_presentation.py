@@ -3,8 +3,9 @@ import re
 from .configuration import configured_phase
 from .settings import SETTINGS
 
-VERSION="2.0.3"
+VERSION="2.0.4"
 LABELS={
+    "dag_geladen":"Vandaag geladen (externe meter)", "dag_ontladen":"Vandaag ontladen (externe meter)", "zonnepanelen_dag":"Vandaag opgewekt",
     "accunaam":"Accunaam", "status":"Regelstatus", "auto":"Automatisch bedrijf",
     "modus":"Bedrijfsmodus", "manual_charge_power":"Handmatig laadvermogen",
     "manual_discharge_power":"Handmatig ontlaadvermogen", "modbus_connection":"Modbus-verbinding",
@@ -46,7 +47,7 @@ LABELS={
 }
 # Everyday values stay in the main section. Extra and raw-register values
 # go under Configuration/Diagnostics without deleting existing entities.
-MAIN={"status","auto","modus","manual_charge_power","manual_discharge_power","battery_soc","stored_energy",
+MAIN={"dag_geladen","dag_ontladen","status","auto","modus","manual_charge_power","manual_discharge_power","battery_soc","stored_energy",
       "battery_power","ac_power","meter_actief_vermogen","total_daily_charging_energy","total_daily_discharging_energy",
       "total_charging_energy","total_discharging_energy","inverter_state"}
 IMPORTANT_DIAGNOSTICS={"modbus_connection","fault_status","alarm_status","rs485_control_mode","internal_temperature",
@@ -72,6 +73,9 @@ def display_name(key):
 def discovery_presentation(eid,config):
     domain,obj=eid.split(".",1)
     key=obj.removeprefix("energie_balans_")
+    daily=re.fullmatch(r"energiecentrale_accu_([123])_(geladen|ontladen)_dag",key)
+    if daily:key=f"fase_{daily[1]}_dag_{daily[2]}"
+    elif key=="energiecentrale_pv_opwek_dag":key="zonnepanelen_dag"
     match=re.fullmatch(r"fase_([123])_(.+)",key)
     if match:
         slot=int(match[1]);key=match[2]
