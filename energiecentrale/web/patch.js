@@ -163,14 +163,146 @@ function replaceWeatherSymbol(fragment,weather){
  svg.innerHTML=weatherIcon(weather.condition,1243,12,weather.level);
  if(svg.firstElementChild)old.replaceWith(svg.firstElementChild);
 }
+
+/* Phase overview uses the phase monitor's read-only local dashboard snapshots.
+   Existing illustration, energy-control commands and entity names stay intact. */
+const phaseNames=['L1','L2','L3'];
+const numberOrNull=value=>typeof value==='number'&&Number.isFinite(value)?value:null;
+const phaseNumber=(v,d=0)=>numberOrNull(v)===null?'—':v.toLocaleString('nl-NL',{minimumFractionDigits:d,maximumFractionDigits:d});
+const phaseKwh=(v,coverage)=>numberOrNull(v)===null?'— kWh':(coverage<.98?'~ ':'')+phaseNumber(v,2)+' kWh';
+let latestPhaseSnapshot={};
+function phaseSnapshot(root){
+ if(!root.hass?.states)return null;
+ const result={};
+ for(const phase of phaseNames){
+  const entry=root.hass.states['sensor.energiecentrale_'+phase.toLowerCase()+'_fase_overzicht'];
+  if(entry)result[phase]=entry.attributes||{};
+ }
+ return Object.keys(result).length?result:null;
+}
+function phaseCard(phase,a,x,y,w,h){
+ const compact=h<100,imp=numberOrNull(a.in_w),exp=numberOrNull(a.out_w);
+ const net=imp===null||exp===null?null:imp-exp,round=net===null?null:Math.round(net);
+ const color=round===null?'#90b8cc':round<0?'#62f2a4':round>0?'#ffcd79':'#60d9ff';
+ const status=round===null?'Onbekend':round<0?'Terug':round>0?'Afname':'In balans';
+ const power=round===null?'— W':phaseNumber(Math.abs(round))+' W';
+ const safe=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+ const t=(xx,yy,label,size,fill,weight=500,anchor='start')=>`<text x="${xx}" y="${yy}" font-family="Arial,sans-serif" font-size="${size}" font-weight="${weight}" fill="${fill}" text-anchor="${anchor}">${safe(label)}</text>`;
+ const id='phaseGlass'+phase+(compact?'m':'d');
+ return `<g transform="translate(${x} ${y})" data-phase-card="${phase}" role="button" tabindex="0" aria-label="Fase ${phase}, ${status}, ${power}. Open fasehistorie" style="cursor:pointer;touch-action:manipulation">
+ <defs><linearGradient id="${id}" x2="0" y2="1"><stop stop-color="#1b4358"/><stop offset=".45" stop-color="#0a2030"/><stop offset=".86" stop-color="#0c2536"/><stop offset="1" stop-color="#173f52"/></linearGradient></defs>
+ <rect width="${w}" height="${h}" rx="10" fill="url(#${id})" stroke="#698d9e" stroke-width="1.2"/>
+ <path d="M5 ${h-7}Q${w*.22} ${h-15} ${w*.42} ${h-7}T${w-5} ${h-7}" stroke="${color}" stroke-width="2" opacity=".8" fill="none"/>
+ ${t(9,compact?17:20,phase,compact?15:19,'#e5f5ff',700)}
+ ${t(w-9,compact?17:20,phaseNumber(a.voltage,1)+' V',compact?12:15,'#d7e9f4',600,'end')}
+ ${t(9,compact?37:46,status,compact?12:15,color,700)}
+ ${t(w-9,compact?37:46,power,compact?15:22,color,700,'end')}
+ ${t(9,compact?55:68,'Afname dag',compact?10:12,'#ffc879')}
+ ${t(w-9,compact?55:68,phaseKwh(a.in_kwh,a.in_coverage),compact?11:14,'#ffc879',700,'end')}
+ ${t(9,compact?70:88,'Terug dag',compact?10:12,'#71eeb0')}
+ ${t(w-9,compact?70:88,phaseKwh(a.out_kwh,a.out_coverage),compact?11:14,'#71eeb0',700,'end')}
+ </g>`;
+}
+function enhancePhaseCards(root,fragment,snapshot){
+ const lower=fragment.querySelector('#ec-lower-overview'),portrait=fragment.querySelector('#ec-slot-portrait-phases');
+ if(!lower&&!portrait)return;
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ if(lower){
+  svg.innerHTML=phaseNames.map((p,i)=>phaseCard(p,snapshot[p]||{},[22,220,415][i],754,185,105)).join('');
+  for(const node of Array.from(svg.children))lower.append(node);
+  // Remove only the original three navigation hitboxes, which sat over these tiles.
+  for(const rect of fragment.querySelectorAll('rect[data-energy-kind="nav"][data-energy-value="technische-details"]')){
+   if([22,220,415].includes(Number(rect.getAttribute('x')))&&Number(rect.getAttribute('width'))===185&&Number(rect.getAttribute('height'))===105)rect.remove();
+  }
+ }else{
+  svg.innerHTML=phaseNames.map((p,i)=>phaseCard(p,snapshot[p]||{},[12,165,318][i],733,150,84)).join('');
+  portrait.replaceChildren(...Array.from(svg.children));
+ }
+ if(!root.__phaseCardHandler){
+  root.__phaseCardHandler=e=>{
+   const target=e.composedPath?.().find(node=>node?.getAttribute?.('data-phase-card'));
+   if(!target||e.type==='keydown'&&!['Enter',' '].includes(e.key))return;
+   e.preventDefault();e.stopPropagation();openPhaseHistory(target.getAttribute('data-phase-card'));
+  };
+  root.addEventListener('click',root.__phaseCardHandler);
+  root.addEventListener('keydown',root.__phaseCardHandler);
+ }
+}
+let phaseDialog,phaseChartRequest=0,selectedPhase=null;
+function phaseElement(tag,cls,text){
+ const node=document.createElement(tag);if(cls)node.className=cls;if(text!==undefined)node.textContent=text;return node;
+}
+function phaseChart(rows,period){
+ if(!rows.some(r=>r.in_kwh!==null||r.out_kwh!==null))return '<p class="phase-empty">Nog geen meetgegevens in deze periode.</p>';
+ if(period==='365d'){
+  const grouped=new Map();
+  for(const r of rows){
+   const key=r.time.slice(0,7);if(!grouped.has(key))grouped.set(key,{time:key,in_kwh:null,out_kwh:null});
+   const g=grouped.get(key);
+   for(const k of ['in_kwh','out_kwh'])if(typeof r[k]==='number')g[k]=(g[k]??0)+r[k];
+  }
+  rows=Array.from(grouped.values());
+ }
+ const max=Math.max(.001,...rows.flatMap(r=>[r.in_kwh||0,r.out_kwh||0])),w=800,h=240,left=55,bottom=204,span=(w-left-12)/rows.length;
+ const ticks=Array.from({length:5},(_,i)=>{const y=bottom-i/4*174;return `<path d="M${left} ${y}H788" stroke="#345467" stroke-width=".6"/><text x="49" y="${y+4}" text-anchor="end" fill="#b9d8e8" font-size="12">${phaseNumber(i*max/4,2)}</text>`}).join('');
+ const bars=rows.map((r,i)=>{
+  const x=left+i*span,bw=Math.max(.8,span*.38);
+  return ['in_kwh','out_kwh'].map((key,j)=>{
+   const v=numberOrNull(r[key]);if(v===null)return '';
+   const height=v/max*174;return `<rect x="${x+span*.07+j*bw}" y="${bottom-height}" width="${bw}" height="${height}" rx="1" fill="${j?'#55e4a0':'#ffb96d'}"><title>${r.time.slice(0,16).replace('T',' ')}: ${phaseNumber(v,3)} kWh</title></rect>`;
+  }).join('')+(i%Math.max(1,Math.ceil(rows.length/6))===0?`<text x="${x+span/2}" y="224" text-anchor="middle" fill="#c6e1ef" font-size="11">${period==='24h'?r.time.slice(11,16):period==='365d'?r.time.slice(5,7)+'/'+r.time.slice(0,4):r.time.slice(8,10)+'-'+r.time.slice(5,7)}</text>`:'');
+ }).join('');
+ return `<svg viewBox="0 0 800 240" width="100%" role="img" aria-label="Afname en teruglevering in kWh">${ticks}${bars}</svg>`;
+}
+function openPhaseHistory(phase){
+ if(!phaseNames.includes(phase))return;
+ if(!phaseDialog){
+  phaseDialog=phaseElement('dialog','phase-history-dialog');
+  const head=phaseElement('header','phase-history-header'),title=phaseElement('h2','phase-history-title'),close=phaseElement('button','phase-history-close','×');
+  close.type='button';close.setAttribute('aria-label','Sluiten');close.onclick=()=>phaseDialog.close();head.append(title,close);
+  const live=phaseElement('div','phase-history-live'),tabs=phaseElement('div','phase-history-periods'),chart=phaseElement('div','phase-history-chart'),note=phaseElement('p','phase-history-note');
+  phaseDialog.append(head,live,tabs,chart,note);document.body.append(phaseDialog);
+ }
+ selectedPhase=phase;
+ phaseDialog.querySelector('.phase-history-title').textContent='Netmeting '+phase;
+ const a=latestPhaseSnapshot[phase]||{},live=phaseDialog.querySelector('.phase-history-live');
+ live.replaceChildren();
+ for(const [label,value,color] of [['Afname nu',phaseNumber(a.in_w)+' W','#ffc879'],['Teruglevering nu',phaseNumber(a.out_w)+' W','#71eeb0'],['Afgenomen vandaag',phaseKwh(a.in_kwh,a.in_coverage),'#ffc879'],['Teruggeleverd vandaag',phaseKwh(a.out_kwh,a.out_coverage),'#71eeb0']]){
+  const block=phaseElement('div','phase-history-stat');const strong=phaseElement('strong','',value);strong.style.color=color;block.append(phaseElement('span','',label),strong);live.append(block);
+ }
+ const tabs=phaseDialog.querySelector('.phase-history-periods');tabs.replaceChildren();
+ const chart=phaseDialog.querySelector('.phase-history-chart'),note=phaseDialog.querySelector('.phase-history-note');
+ const load=async(period)=>{
+  const request=++phaseChartRequest;
+  for(const b of tabs.children)b.classList.toggle('selected',b.dataset.period===period);
+  chart.textContent='Historie laden…';note.textContent='';
+  try{
+   const response=await fetch('./api/phase_history?phase='+encodeURIComponent(phase)+'&period='+encodeURIComponent(period),{cache:'no-store'});
+   if(!response.ok)throw Error('Historie niet beschikbaar');
+   const data=await response.json();if(request!==phaseChartRequest||selectedPhase!==phase)return;
+   const rows=Array.isArray(data.rows)?data.rows:[];chart.innerHTML=phaseChart(rows,period);
+   const sum=k=>{const values=rows.map(r=>numberOrNull(r[k])).filter(v=>v!==null);return values.length?values.reduce((a,b)=>a+b,0):null};
+   const partial=rows.some(r=>r.in_coverage<.98||r.out_coverage<.98);
+   note.textContent='Afname: '+phaseNumber(sum('in_kwh'),2)+' kWh · Terug: '+phaseNumber(sum('out_kwh'),2)+' kWh'+(partial?' · Periode bevat ontbrekende meetgegevens.':'')+' · ~ = onvolledige dag.';
+  }catch{if(request===phaseChartRequest)chart.textContent='Historie tijdelijk niet beschikbaar.'}
+ };
+ for(const [label,period] of [['24 uur','24h'],['7 dagen','7d'],['30 dagen','30d'],['1 jaar','365d']]){
+  const b=phaseElement('button','',label);b.type='button';b.dataset.period=period;b.onclick=()=>load(period);tabs.append(b);
+ }
+ if(!phaseDialog.open)phaseDialog.showModal();load('24h');
+}
 export function patchMarkup(root,markup){
   const weather=forecastSymbol(root);
+  const phases=markup.includes('id="ec-lower-overview"')||markup.includes('id="ec-slot-portrait-phases"')?phaseSnapshot(root):null;
+  const phaseKey=phases?JSON.stringify(phases):'';
+  if(phases)latestPhaseSnapshot=phases;
   const weatherKey=weather?weather.condition+':'+weather.level:'fallback';
-  if(root.__lastMarkup===markup&&root.__lastWeatherSymbol===weatherKey)return;
+  if(root.__lastMarkup===markup&&root.__lastWeatherSymbol===weatherKey&&root.__lastPhaseSnapshot===phaseKey)return;
   // Parsing off-screen does not create rendered layers. The visible SVG stays in place.
   const template=document.createElement('template');template.innerHTML=markup;
   if(root.id==='energy-header'&&markup.includes('id="wpRain44"'))replaceWeatherSymbol(template.content,weather);
-  patchChildren(root,template.content,root.__energyStaticLayers);root.__lastMarkup=markup;root.__lastWeatherSymbol=weatherKey;
+  if(phases)enhancePhaseCards(root,template.content,phases);
+  patchChildren(root,template.content,root.__energyStaticLayers);root.__lastMarkup=markup;root.__lastWeatherSymbol=weatherKey;root.__lastPhaseSnapshot=phaseKey;
 }
 export function suspendAnimations(root,suspended){
   for(const svg of root.querySelectorAll('svg')){
