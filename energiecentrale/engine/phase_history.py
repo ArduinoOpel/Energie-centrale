@@ -20,9 +20,10 @@ PHASES=("L1","L2","L3")
 DIRECTIONS={"in":"p1_afname","out":"p1_teruglevering"}
 
 def power(value,unit):
-    if unit not in ("W","kW"):return None
+    unit=str(unit or "").strip().lower()
+    if unit not in ("w","kw"):return None
     try:
-        n=float(value)*(1000 if unit=="kW" else 1)
+        n=float(value)*(1000 if unit=="kw" else 1)
         return n if math.isfinite(n) and n>=0 else None
     except (ValueError,TypeError):return None
 
@@ -72,7 +73,7 @@ class PhaseHistory:
         self.thread.start()
 
     def mappings(self):
-        rows=self.controller.data.get("fasen",[])
+        rows=self.controller.data.get("config",{}).get("fasen",[])
         mapped={}
         for row in rows:
             phase=configured_phase(row)
