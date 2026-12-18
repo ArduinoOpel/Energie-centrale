@@ -3,7 +3,18 @@ import * as draw from './drawing.js';
 import {patchMarkup,suspendAnimations} from './patch.js';
 const $=id=>document.getElementById(id);
 const state={},views={},activePointers=new Set();
-let page='energiecentrale',online=false,loaded=false,polling=false,config,initialized=false,resizeFrame=0,resumeAt=0,toastTimer,carControlStart=Infinity;
+function requestedStartPage(){
+ let selected=false;
+ try{
+  const storage=window.top.sessionStorage,key='woningcentrale:energiepagina',raw=storage.getItem(key);
+  storage.removeItem(key);
+  if(raw){const request=JSON.parse(raw);selected=request?.page==='laadpaal'&&Number.isFinite(request.expires)&&Date.now()<=request.expires;}
+ }catch{}
+ try{selected=selected||new URLSearchParams(window.top.location.search).get('woningcentrale_page')==='laadpaal';}catch{}
+ try{selected=selected||new URLSearchParams(window.location.search).get('woningcentrale_page')==='laadpaal';}catch{}
+ return selected?'laadpaal':'energiecentrale';
+}
+let page=requestedStartPage(),online=false,loaded=false,polling=false,config,initialized=false,resizeFrame=0,resumeAt=0,toastTimer,carControlStart=Infinity;
 const safe=v=>String(v??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const valid=e=>e&&e.state!==''&&!['unknown','unavailable'].includes(e.state);
 function display(id){const e=state[id];return valid(e)?e.state+(e.attributes?.unit_of_measurement?' '+e.attributes.unit_of_measurement:''):'—'}
