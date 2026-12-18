@@ -145,3 +145,29 @@ html{overflow-y:auto;scrollbar-gutter:stable}
    button and its divider; vehicle actions and charging controls are untouched. */
 #laadpaal .ev-stage .ev-hit[aria-label="Energiecentrale"]{display:none!important}
 #laadpaal .ev-stage::after{content:"";position:absolute;left:79.8%;right:2.55%;top:88.5%;bottom:2.35%;z-index:6;pointer-events:none;background:linear-gradient(180deg,#061721,#04131d);border-radius:3px}
+
+/* Fit the landscape overview inside the actual HA iframe height. Scale artwork
+   and controls together rather than clipping any measurement cards. */
+@media(min-width:851px) and (orientation:landscape) and (max-height:1100px){
+ body{--energy-fit-width:min(100vw,calc((100vh - 82px)*1.60));max-width:var(--energy-fit-width);margin-inline:auto}
+ #energiecentrale:not([hidden]){--old-energy-footer:calc(var(--energy-fit-width)*.042464115)}
+ #energiecentrale{container-type:inline-size}
+ .overview-accu-control{font-size:clamp(9px,.86cqw,15px);padding:clamp(3px,.45cqw,8px);gap:2px}
+ .overview-accu-control .eb-manual-row input{height:clamp(17px,1.3cqw,25px)}
+ .overview-mode-select{min-height:clamp(23px,1.8cqw,33px)}
+ #quickbar{max-width:100%}
+}
+@media(max-width:799px){
+ .room{min-width:0!important;width:100%;font-size:14px!important}
+ .room-top,.room-cards,.room-foot{grid-template-columns:minmax(0,1fr);margin:8px;gap:8px}
+ .room-top{padding:0}.room-card{padding:10px}
+ .room-rows{gap:7px}.room-rows>div{flex-wrap:wrap}
+ .room .mode-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .room .mode-grid button,.room-details summary{min-height:44px}
+ .room .eb-manual-row{min-height:44px}
+ .room input[type=range]{height:30px}
+ .three{grid-template-columns:minmax(0,1fr);overflow:visible;margin:8px}
+ .panel{padding:10px;margin:8px}.entity-row{flex-wrap:wrap;gap:6px}
+ #laadpaal:not([hidden])::before{content:"Veeg om de auto en laadpaal te bedienen";display:block;color:#b1d5e7;padding:8px;font-size:12px}
+ #dialog{width:96vw;max-width:96vw;max-height:94vh}#dialog-close{min-width:44px;min-height:44px}
+}
