@@ -1,3 +1,6 @@
+## 2.0.7
+- Directe navigatie vanuit Woningcentrale naar de laadpaalpagina. Bij normaal openen blijft het energieoverzicht de startpagina. Geen verandering aan de accuregeling.
+
 ## 2.0.6
 - Eén dynamische vermogensschuif per accu op het 3D-overzicht, volgt de bevestigde laad- of ontlaadmodus. In Auto en Stand-by is de schuif uitgeschakeld.
 - Onderste meetrij en navigatie sluiten weer compact aan.
