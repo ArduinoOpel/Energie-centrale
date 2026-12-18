@@ -1,3 +1,7 @@
+## 2.0.11
+- Oude navigatiebalk verwijderd uit Accubediening en Technische details. De details blijven bereikbaar via de eigen uitklapbare sectie.
+- Oude Energiecentrale-knop op de laadpaalpagina verborgen; voertuigbediening blijft behouden.
+
 ## 2.0.10
 - Nieuwe losse lichttegels in de stijl van de energiemeetwaarden.
 - Oude drie navigatieknoppen onder het energieoverzicht verwijderd; de gezamenlijke knoppenbalk blijft staan. Accu's, laadpaal en technische gegevens blijven bereikbaar via de interactieve afbeelding.
