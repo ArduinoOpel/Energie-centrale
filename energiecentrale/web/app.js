@@ -3,18 +3,42 @@ import * as draw from './drawing.js';
 import {patchMarkup,suspendAnimations} from './patch.js';
 const $=id=>document.getElementById(id);
 const state={},views={},activePointers=new Set();
+const navigationKey='woningcentrale:energiepagina';
+const handledNavigation=new Set();
 function requestedStartPage(){
  let selected=false;
- try{
-  const storage=window.top.sessionStorage,key='woningcentrale:energiepagina',raw=storage.getItem(key);
-  storage.removeItem(key);
-  if(raw){const request=JSON.parse(raw);selected=request?.page==='laadpaal'&&Number.isFinite(request.expires)&&Date.now()<=request.expires;}
- }catch{}
- try{selected=selected||new URLSearchParams(window.top.location.search).get('woningcentrale_page')==='laadpaal';}catch{}
- try{selected=selected||new URLSearchParams(window.location.search).get('woningcentrale_page')==='laadpaal';}catch{}
- return selected?'laadpaal':'energiecentrale';
+ const frames=[window,window.top];
+ for(const frame of frames){
+  try{
+   const raw=frame.sessionStorage.getItem(navigationKey);
+   if(raw){
+    const request=JSON.parse(raw);
+    if(request?.page==='laadpaal'&&Number.isFinite(request.expires)&&Date.now()<=request.expires){
+     const id=request.id||'legacy-'+request.expires;
+     if(!handledNavigation.has(id)){selected=true;handledNavigation.add(id)}
+    }
+    frame.sessionStorage.removeItem(navigationKey);
+   }
+  }catch{}
+ }
+ for(const frame of frames){
+  try{
+   const location=frame.location,params=new URLSearchParams(location.search);
+   const hash=location.hash.match(/^#laadpaal(?:-([a-z0-9-]+))?$/i);
+   if(params.get('woningcentrale_page')==='laadpaal'||hash){
+    const id=params.get('woningcentrale_request')||hash?.[1]||location.href;
+    if(!handledNavigation.has(id)){selected=true;handledNavigation.add(id)}
+   }
+  }catch{}
+ }
+ return selected?'laadpaal':null;
 }
-let page=requestedStartPage(),online=false,loaded=false,polling=false,config,initialized=false,resizeFrame=0,resumeAt=0,toastTimer,carControlStart=Infinity;
+function checkPageRequest(){
+ if(!initialized||document.hidden)return;
+ const target=requestedStartPage();
+ if(target&&target!==page)switchPage(target);
+}
+let page='energiecentrale',online=false,loaded=false,polling=false,config,initialized=false,resizeFrame=0,resumeAt=0,toastTimer,carControlStart=Infinity;
 const safe=v=>String(v??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const valid=e=>e&&e.state!==''&&!['unknown','unavailable'].includes(e.state);
 function display(id){const e=state[id];return valid(e)?e.state+(e.attributes?.unit_of_measurement?' '+e.attributes.unit_of_measurement:''):'—'}
@@ -430,8 +454,10 @@ window.addEventListener('energy-nav',e=>switchPage(e.detail));
 document.addEventListener('pointerdown',e=>{if(e.composedPath().some(x=>x?.classList?.contains('scroll')))activePointers.add(e.pointerId)},{capture:true,passive:true});
 for(const event of ['pointerup','pointercancel'])document.addEventListener(event,e=>{if(activePointers.delete(e.pointerId))resumeAt=Date.now()+180},{capture:true,passive:true});
 window.addEventListener('blur',()=>activePointers.clear());
-async function poll(){if(polling||document.hidden)return;polling=true;try{const d=await api('states');for(const id of Object.keys(state))if(!(id in d.states))delete state[id];Object.assign(state,d.states);online=d.online;loaded=true;$('connection').textContent=online?'● Live':'● HA niet bereikbaar';$('connection').classList.toggle('off',!online);render()}catch(e){online=false;$('connection').textContent='● Verbinding verbroken';$('connection').classList.add('off');const m=drawHeader();if(page==='energiecentrale')refreshOverviewControls(m);refreshControls()}finally{polling=false}}
-document.addEventListener('visibilitychange',()=>{for(const v of Object.values(views))suspendAnimations(v.root,document.hidden||v.host.closest('section')?.hidden===true);if(!document.hidden)poll()});
+async function poll(){if(document.hidden)return;checkPageRequest();if(polling)return;polling=true;try{const d=await api('states');for(const id of Object.keys(state))if(!(id in d.states))delete state[id];Object.assign(state,d.states);online=d.online;loaded=true;$('connection').textContent=online?'● Live':'● HA niet bereikbaar';$('connection').classList.toggle('off',!online);render()}catch(e){online=false;$('connection').textContent='● Verbinding verbroken';$('connection').classList.add('off');const m=drawHeader();if(page==='energiecentrale')refreshOverviewControls(m);refreshControls()}finally{polling=false}}
+document.addEventListener('visibilitychange',()=>{for(const v of Object.values(views))suspendAnimations(v.root,document.hidden||v.host.closest('section')?.hidden===true);if(!document.hidden){checkPageRequest();poll()}});
+window.addEventListener('pageshow',checkPageRequest);
+window.addEventListener('hashchange',checkPageRequest);
 window.addEventListener('resize',()=>{cancelAnimationFrame(resizeFrame);resizeFrame=requestAnimationFrame(render)});
 config=await fetch('./config.json').then(r=>r.json());
-surface($('energiecentrale'),'overview');buildOverviewControls();buildBattery();surface(buildRoom('technische-details',false),'technical');initialized=true;drawHeader();switchPage(page);poll();setInterval(poll,1000);
+surface($('energiecentrale'),'overview');buildOverviewControls();buildBattery();surface(buildRoom('technische-details',false),'technical');initialized=true;drawHeader();switchPage(requestedStartPage()||page);poll();setInterval(poll,1000);
