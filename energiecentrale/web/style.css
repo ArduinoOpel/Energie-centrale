@@ -180,3 +180,17 @@ html{overflow-y:auto;scrollbar-gutter:stable}
 .phase-history-periods{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-bottom:10px}.phase-history-periods button{min-height:44px;padding:5px;font-weight:600}.phase-history-periods button.selected{border-color:#72d9f4;background:#256278}
 .phase-history-chart{min-height:120px;border:1px solid #37596c;border-radius:9px;background:#081c2a;padding:8px;display:grid;place-items:center}.phase-history-chart svg{display:block;width:100%;height:auto}.phase-history-note{color:#c4dde9;font-size:13px;margin:12px 0 0;line-height:1.55}.phase-empty{padding:10px;text-align:center}
 @media(max-width:600px){.phase-history-dialog{padding:8px}.phase-history-live{grid-template-columns:repeat(2,minmax(0,1fr))}.phase-history-periods{gap:4px}.phase-history-periods button{min-width:0;font-size:12px}.phase-history-stat{padding:7px}.phase-history-title{font-size:19px}}
+
+/* Phase history line chart: independent series and vertical scaling. */
+.phase-history-filters{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+.phase-history-selections,.phase-history-scale{display:flex;align-items:center;flex-wrap:wrap;gap:6px;min-width:0}
+.phase-history-filters button{min-height:40px;padding:6px 12px;font-size:13px;font-weight:600;white-space:nowrap;touch-action:manipulation}
+.phase-series-toggle{display:inline-flex;align-items:center;gap:8px;opacity:.7}
+.phase-series-toggle::before{content:"";display:inline-block;width:19px;height:3px;border-radius:4px;background:var(--series-color)}
+.phase-series-toggle[aria-pressed="true"]{opacity:1;border-color:var(--series-color);color:var(--series-color);background:#17384b}
+.phase-series-toggle[aria-pressed="false"]::before{opacity:.35}
+.phase-history-scale button{min-width:40px}.phase-history-scale button.selected{border-color:#72d9f4;background:#256278}
+.phase-history-scale button:disabled{opacity:.4;cursor:not-allowed}
+.phase-scale-label,.phase-scale-status{font-size:12px;color:#b9d8e8}.phase-scale-status{min-width:68px}
+.phase-history-detail{min-height:1.4em;margin:8px 0 0;color:#c6e1ef;font-size:13px;line-height:1.4}
+@media(max-width:600px){.phase-history-filters{align-items:flex-start}.phase-history-filters button{min-height:44px;padding:6px 10px}.phase-history-selections,.phase-history-scale{width:100%}.phase-history-scale{gap:4px}.phase-scale-status{min-width:0}.phase-history-chart{padding:4px}.phase-history-detail{font-size:12px}}
