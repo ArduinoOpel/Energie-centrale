@@ -1,3 +1,6 @@
+## 2.0.9
+- Dezelfde knoppenbalk als Woning- en Warmtepompcentrale; bedieningsvensters openen op de huidige pagina.
+
 ## 2.0.8
 - Betrouwbaardere navigatie van de auto naar de laadpaalpagina via een eenmalig navigatieverzoek in Home Assistant.
 
