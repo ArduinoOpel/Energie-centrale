@@ -124,3 +124,15 @@ html{overflow-y:auto;scrollbar-gutter:stable}
 @media (max-width:799px) and (orientation:portrait),(max-width:559px){.overview-accu-control{top:37%;bottom:auto;width:30.8%;font-size:clamp(9px,2.1vw,12px);padding:4px;gap:2px}.overview-accu-control[data-rank="0"]{left:2.5%}.overview-accu-control[data-rank="1"]{left:34.38%}.overview-accu-control[data-rank="2"]{left:66.25%}}
 
 .overview-accu-control input[type=range]:disabled{opacity:.42;cursor:not-allowed}
+
+/* Crop the legacy navigation strip which is baked into the overview artwork.
+   Keep the original SVG and section geometry for the absolute battery controls;
+   the negative margin only removes the clipped strip from the page flow. */
+#energiecentrale:not([hidden]){
+  --old-energy-footer:4.2464115vw;
+  clip-path:inset(0 0 var(--old-energy-footer) 0);
+  margin-bottom:calc(0px - var(--old-energy-footer));
+}
+@media (max-width:799px) and (orientation:portrait),(max-width:559px){
+  #energiecentrale:not([hidden]){--old-energy-footer:33.333333vw}
+}
