@@ -83,10 +83,34 @@ function patchChildren(a,b,layers){
   }
   while(a.childNodes.length>desired.length)a.lastChild.remove();
 }
+/* Rain conditions render the cloud directly inside the weather-symbol group.
+   A dry cloudy condition instead nests its cloud in a translated group.
+   If a rain forecast has no quantitative data (or the amount is rounded to
+   zero), show the default three drops rather than silently showing dry weather. */
+function completeRainSymbol(fragment){
+  const defs=fragment.querySelector('#wpRain44')?.parentElement;
+  if(!defs)return;
+  const icon=defs.parentElement;
+  if(!icon||icon.localName!=='g'||icon.children.length!==4)return;
+  const cloud=Array.from(icon.children).find(node=>node.localName==='path'&&node.getAttribute('fill')==='url(#wpCloud44)');
+  if(!cloud)return;
+  const ns='http://www.w3.org/2000/svg';
+  [5,20,35].forEach((cx,i)=>{
+    const g=document.createElementNS(ns,'g');
+    g.setAttribute('transform','translate('+cx+' '+(29+i%2*.9)+') scale(.9)');
+    const drop=document.createElementNS(ns,'path');
+    drop.setAttribute('d','M0 0Q-3.5 5 -2.7 7.3Q0 11 2.7 7.3Q3.5 5 0 0Z');
+    drop.setAttribute('fill','url(#wpRain44)');
+    drop.setAttribute('stroke','#a8e8ff');
+    drop.setAttribute('stroke-width','.35');
+    g.append(drop);icon.append(g);
+  });
+}
 export function patchMarkup(root,markup){
   if(root.__lastMarkup===markup)return;
   // Parsing off-screen does not create rendered layers. The visible SVG stays in place.
   const template=document.createElement('template');template.innerHTML=markup;
+  if(markup.includes('id="wpRain44"'))completeRainSymbol(template.content);
   patchChildren(root,template.content,root.__energyStaticLayers);root.__lastMarkup=markup;
 }
 export function suspendAnimations(root,suspended){
