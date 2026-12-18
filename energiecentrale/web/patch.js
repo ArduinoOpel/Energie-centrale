@@ -95,3 +95,50 @@ export function suspendAnimations(root,suspended){
   }
   root.classList.toggle('animations-suspended',suspended);
 }
+
+/* Full-width overview fit for the standalone Energiecentrale.
+   The section transform includes its HTML controls and SVG hit targets, so
+   their coordinates stay aligned. No ongoing timer or network call. */
+function initializeOverviewFit(){
+  const section=document.getElementById('energiecentrale');
+  if(!section)return;
+  const header=document.getElementById('energy-header');
+  const bar=document.getElementById('quickbar');
+  const footer=document.getElementById('dashboard-status');
+  const desktop=window.matchMedia('(min-width:851px) and (orientation:landscape)');
+  let frame=0;
+  const update=()=>{
+    frame=0;
+    if(!desktop.matches||section.hidden||!section.offsetHeight){
+      section.style.removeProperty('--energy-vertical-scale');
+      section.style.removeProperty('--energy-fit-cut');
+      return;
+    }
+    const height=section.offsetHeight;
+    const crop=section.clientWidth*(71/1672);
+    const visible=Math.max(1,height-crop);
+    const outerHeight=element=>{
+      if(!element)return 0;
+      const style=getComputedStyle(element);
+      return element.offsetHeight+(parseFloat(style.marginTop)||0)+(parseFloat(style.marginBottom)||0);
+    };
+    const top=section.getBoundingClientRect().top+window.scrollY;
+    const available=Math.max(1,window.innerHeight-top-outerHeight(bar)-outerHeight(footer)-4);
+    // Extremely short windows can still scroll, rather than flattening controls.
+    const scale=Math.min(1,Math.max(.78,available/visible));
+    const scaleValue=scale.toFixed(5);
+    const cutValue=(visible*(1-scale)).toFixed(2)+'px';
+    if(section.style.getPropertyValue('--energy-vertical-scale')!==scaleValue)
+      section.style.setProperty('--energy-vertical-scale',scaleValue);
+    if(section.style.getPropertyValue('--energy-fit-cut')!==cutValue)
+      section.style.setProperty('--energy-fit-cut',cutValue);
+  };
+  const schedule=()=>{if(!frame)frame=requestAnimationFrame(update)};
+  if(typeof ResizeObserver==='function'){
+    const observer=new ResizeObserver(schedule);
+    for(const element of [section,header,bar,footer])if(element)observer.observe(element);
+  }
+  window.addEventListener('resize',schedule,{passive:true});
+  schedule();
+}
+if(typeof document!=='undefined')initializeOverviewFit();
