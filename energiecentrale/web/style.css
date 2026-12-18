@@ -136,3 +136,12 @@ html{overflow-y:auto;scrollbar-gutter:stable}
 @media (max-width:799px) and (orientation:portrait),(max-width:559px){
   #energiecentrale:not([hidden]){--old-energy-footer:33.333333vw}
 }
+
+/* The shared Centrale bar is the only bottom navigation on every energy page.
+   Keep the collapsible technical / battery details accessible via their own summary. */
+#accubediening .room-foot,#technische-details .room-foot{display:none!important}
+#accubediening .room-details:not([open])>summary,#technische-details .room-details:not([open])>summary{display:block}
+/* The car artwork contains a baked-in Energiecentrale shortcut. Hide only that
+   button and its divider; vehicle actions and charging controls are untouched. */
+#laadpaal .ev-stage .ev-hit[aria-label="Energiecentrale"]{display:none!important}
+#laadpaal .ev-stage::after{content:"";position:absolute;left:79.8%;right:2.55%;top:88.5%;bottom:2.35%;z-index:6;pointer-events:none;background:linear-gradient(180deg,#061721,#04131d);border-radius:3px}
