@@ -71,6 +71,8 @@ class PhaseHistory:
         except (OSError,ValueError):self.data={}
         self.thread=threading.Thread(target=self.run,name="fasehistorie",daemon=True)
         self.thread.start()
+        self.recovery=threading.Thread(target=self.recover,name="fasehistorie-recorder",daemon=True)
+        self.recovery.start()
 
     def mappings(self):
         rows=self.controller.data.get("config",{}).get("fasen",[])
@@ -91,7 +93,7 @@ class PhaseHistory:
         os.replace(temporary,self.path)
 
     def backfill(self,source,unit,start,end,buckets):
-        """One read-only Recorder request on startup; unavailable states create gaps."""
+        """Read a bounded Recorder interval; unavailable states create gaps."""
         if start>=end:return
         utc=lambda v:dt.datetime.fromtimestamp(v,dt.timezone.utc).isoformat()
         route="/history/period/"+urllib.parse.quote(utc(start),safe="")+"?"+urllib.parse.urlencode({
@@ -116,42 +118,93 @@ class PhaseHistory:
         except Exception as exc:
             LOG.info("Recorder-fasehistorie niet beschikbaar (%s)",type(exc).__name__)
 
+    def recover(self):
+        """Fill missing hourly buckets in small Recorder requests, apart from live sampling."""
+        attempts={}
+        if self.stop_event.wait(2):return
+        while not self.stop_event.is_set():
+            did_work=False
+            try:
+                now=time.time()
+                if not self.controller.hass.online:
+                    self.stop_event.wait(15);continue
+                states=self.controller.hass.states.copy()
+                mapping=self.mappings()
+                midnight=int(date_start(now))
+                first=min(midnight,int((now-86400)//3600)*3600)
+                current_hour=int(now//3600)*3600
+                # Prioritize the current day's totals, then the rest of the last 24h.
+                hours=list(range(midnight,current_hour+3600,3600))+list(range(first,midnight,3600))
+                attempts={k:v for k,v in attempts.items() if k[2]>=first}
+                for phase,sources in mapping.items():
+                    for kind,source in sources.items():
+                        if self.stop_event.is_set():return
+                        state=states.get(source)
+                        if reading(state) is None:continue
+                        key=phase+":"+kind
+                        with self.lock:
+                            record=self.data.get(key)
+                            if not isinstance(record,dict) or record.get("source")!=source or record.get("cursor") is None:continue
+                            cursor=float(record["cursor"])
+                            missing=[]
+                            for hour in hours:
+                                end=min(hour+3600,cursor)
+                                if end<=hour:continue
+                                old=list(record["buckets"].get(str(hour),[0.0,0.0]))
+                                if end-hour-old[1]<=2:continue
+                                if attempts.get((key,source,hour),0)>time.monotonic():continue
+                                missing.append((hour,end,old))
+                            if not missing:continue
+                            # Consecutive missing hours only, maximum 3 hours per request.
+                            selected=[missing[0]]
+                            for candidate in missing[1:]:
+                                if len(selected)>=3 or candidate[0]!=selected[-1][0]+3600:break
+                                selected.append(candidate)
+                            request_start=selected[0][0];request_end=selected[-1][1]
+                            for hour,_,_ in selected:attempts[(key,source,hour)]=time.monotonic()+300
+                        recovered={}
+                        self.backfill(source,state.attributes.get("unit_of_measurement"),request_start,request_end,recovered)
+                        if self.stop_event.is_set():return
+                        with self.lock:
+                            current=self.data.get(key)
+                            if current is not record or current.get("source")!=source:continue
+                            improved=0
+                            for hour,_,old in selected:
+                                value=recovered.get(str(hour))
+                                if not value or value[1]<=old[1]+1:continue
+                                # Replace only the prefix covered by the Recorder request.
+                                # Preserve all live samples appended after its endpoint.
+                                bucket=current["buckets"].get(str(hour),[0.0,0.0])
+                                current["buckets"][str(hour)]=[max(0.0,bucket[0]-old[0])+value[0],
+                                    min(3600.0,max(0.0,bucket[1]-old[1])+value[1])]
+                                improved+=1
+                            if improved:LOG.info("Fasehistorie %s %s: %d uur aangevuld",phase,kind,improved)
+                        did_work=True
+                        if self.stop_event.wait(1):return
+            except Exception:
+                LOG.exception("Fasehistorie aanvullen mislukt")
+            self.stop_event.wait(3 if did_work else 30)
+
     def run(self):
-        restored=set()
         while not self.stop_event.is_set():
             try:
                 now=time.time();online=self.controller.hass.online
                 states=self.controller.hass.states.copy() if online else {}
                 mapping=self.mappings()
-                for phase,sources in mapping.items():
-                    for kind,source in sources.items():
-                        key=phase+":"+kind
-                        state=states.get(source);watts=reading(state)
-                        if not source:continue
-                        with self.lock:
+                with self.lock:
+                    for phase,sources in mapping.items():
+                        for kind,source in sources.items():
+                            key=phase+":"+kind
+                            state=states.get(source);watts=reading(state)
+                            if not source:continue
                             record=self.data.get(key)
                             if not isinstance(record,dict) or record.get("source")!=source:
                                 record={"source":source,"buckets":{},"cursor":None,"last":None}
                                 self.data[key]=record
-                            cursor=record.get("cursor");token=(key,source)
-                            if token not in restored and watts is None:continue
-                            needs_restore=token not in restored
-                            if needs_restore:restored.add(token)
-                        if needs_restore:
-                            # Restore only uncovered time, and at most one day on first use.
-                            start=max(float(cursor or date_start(now)),now-7*86400)
-                            recovered={}
-                            self.backfill(source,state.attributes.get("unit_of_measurement"),start,now,recovered)
-                            with self.lock:
-                                for hour,v in recovered.items():
-                                    prior=record["buckets"].setdefault(hour,[0.0,0.0]);prior[0]+=v[0];prior[1]+=v[1]
-                                record["cursor"]=now;record["last"]=watts
-                        else:
-                            with self.lock:
-                                if cursor is not None and 0<now-cursor<=15 and watts is not None:
-                                    add_interval(record["buckets"],cursor,now,record.get("last"))
-                                record["cursor"]=now;record["last"]=watts
-                with self.lock:
+                            cursor=record.get("cursor")
+                            if cursor is not None and 0<now-cursor<=15 and watts is not None:
+                                add_interval(record["buckets"],cursor,now,record.get("last"))
+                            record["cursor"]=now;record["last"]=watts
                     self.current={}
                     for phase in PHASES:
                         sources=mapping.get(phase,{})
@@ -169,6 +222,7 @@ class PhaseHistory:
     def close(self):
         self.stop_event.set()
         self.thread.join(timeout=2)
+        self.recovery.join(timeout=2)
         with self.lock:
             self.save()
 
@@ -181,12 +235,20 @@ class PhaseHistory:
             result[kind+"_coverage"]=round(min(1,covered/max(1,end-start)),3)
         return result
 
-    def snapshot(self):
+    def snapshot(self,live_states=None):
         now=time.time();start=date_start(now);result={}
+        mapping=self.mappings()
+        def live_w(source):
+            row=live_states.get(source,{})
+            return power(row.get("state"),row.get("attributes",{}).get("unit_of_measurement"))
         with self.lock:
             for phase in PHASES:
                 eid="sensor.energiecentrale_"+phase.lower()+"_fase_overzicht"
-                values=self.current.get(phase,{})
+                values=dict(self.current.get(phase,{}))
+                if live_states is not None:
+                    sources=mapping.get(phase,{})
+                    values["in_w"]=live_w(sources.get("in"));values["out_w"]=live_w(sources.get("out"))
+                    if not live_states:values["voltage"]=None
                 result[eid]={"entity_id":eid,"state":"on" if values.get("in_w") is not None and values.get("out_w") is not None else "unavailable",
                     "attributes":{**values,**self.values(phase,start,now),"day":dt.datetime.fromtimestamp(now,ZONE).date().isoformat()}}
         return result
