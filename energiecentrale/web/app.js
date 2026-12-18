@@ -1,7 +1,7 @@
 import {mountQuickbar} from './central-bar.js?v=1';
 import {confirmedMode,manualSelection,sliderCommand} from './overview_power.js';
 import * as draw from './drawing.js';
-import {patchMarkup,suspendAnimations} from './patch.js';
+import {patchMarkup,suspendAnimations} from './patch.js?v=2.0.20';
 const $=id=>document.getElementById(id);
 const state={},views={},activePointers=new Set();
 const navigationKey='woningcentrale:energiepagina';
