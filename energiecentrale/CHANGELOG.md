@@ -1,3 +1,6 @@
+## 2.0.8
+- Betrouwbaardere navigatie van de auto naar de laadpaalpagina via een eenmalig navigatieverzoek in Home Assistant.
+
 ## 2.0.7
 - Directe navigatie vanuit Woningcentrale naar de laadpaalpagina. Bij normaal openen blijft het energieoverzicht de startpagina. Geen verandering aan de accuregeling.
 
