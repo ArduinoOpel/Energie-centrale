@@ -170,3 +170,13 @@ html{overflow-y:auto;scrollbar-gutter:stable}
  #laadpaal:not([hidden])::before{content:"Veeg om de auto en laadpaal te bedienen";display:block;color:#b1d5e7;padding:8px;font-size:12px}
  #dialog{width:96vw;max-width:96vw;max-height:94vh}#dialog-close{min-width:44px;min-height:44px}
 }
+
+/* Read-only physical phase history, independent of the control dialogs. */
+.phase-history-dialog{box-sizing:border-box;width:min(94vw,900px);max-width:94vw;max-height:92vh;padding:14px;border:1px solid #678fa3;border-radius:14px;background:linear-gradient(180deg,#15364a,#081b28);color:#e8f4ff;overflow:auto}
+.phase-history-dialog::backdrop{background:#0009}
+.phase-history-header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:4px 0 12px}.phase-history-title{margin:0;font-size:23px}.phase-history-close{min-width:44px;min-height:44px;font-size:23px;padding:3px}
+.phase-history-live{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.phase-history-stat{background:linear-gradient(#1b4358,#102634);border:1px solid #527d94;border-radius:9px;padding:10px;display:grid;gap:5px;min-width:0}.phase-history-stat span{font-size:12px;color:#c7e4f0}.phase-history-stat strong{font-size:clamp(16px,2.1vw,24px);white-space:nowrap}
+.phase-history-periods{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-bottom:10px}.phase-history-periods button{min-height:44px;padding:5px;font-weight:600}.phase-history-periods button.selected{border-color:#72d9f4;background:#256278}
+.phase-history-chart{min-height:120px;border:1px solid #37596c;border-radius:9px;background:#081c2a;padding:8px;display:grid;place-items:center}.phase-history-chart svg{display:block;width:100%;height:auto}.phase-history-note{color:#c4dde9;font-size:13px;margin:12px 0 0;line-height:1.55}.phase-empty{padding:10px;text-align:center}
+@media(max-width:600px){.phase-history-dialog{padding:8px}.phase-history-live{grid-template-columns:repeat(2,minmax(0,1fr))}.phase-history-periods{gap:4px}.phase-history-periods button{min-width:0;font-size:12px}.phase-history-stat{padding:7px}.phase-history-title{font-size:19px}}
