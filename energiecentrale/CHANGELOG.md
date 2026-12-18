@@ -1,3 +1,7 @@
+## 2.0.10
+- Nieuwe losse lichttegels in de stijl van de energiemeetwaarden.
+- Oude drie navigatieknoppen onder het energieoverzicht verwijderd; de gezamenlijke knoppenbalk blijft staan. Accu's, laadpaal en technische gegevens blijven bereikbaar via de interactieve afbeelding.
+
 ## 2.0.9
 - Dezelfde knoppenbalk als Woning- en Warmtepompcentrale; bedieningsvensters openen op de huidige pagina.
 
