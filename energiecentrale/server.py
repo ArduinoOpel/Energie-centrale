@@ -95,7 +95,7 @@ class Handler(BaseHTTPRequestHandler):
             if p=='api/forecast':return self.send(200,forecast(q.get('entity',[''])[0],q.get('type',['daily'])[0]))
             if p=='api/history':return self.send(200,history(q.get('route',[''])[0]))
             p=p or 'index.html'
-            if not (p in ('index.html','app.js','overview_power.js','drawing.js','patch.js','style.css','config.json','overview.css','battery.css','batteryDetails.css','technical.css','technicalHeader.css') or re.fullmatch(r'asset_[a-f0-9]{16}\.(png|svg|webp)',p)):return self.send(404,{'error':'Niet gevonden'})
+            if not (p in ('index.html','app.js','overview_power.js','drawing.js','patch.js','style.css','config.json','overview.css','battery.css','batteryDetails.css','technical.css','technicalHeader.css','central-bar.js','central-bar.css') or re.fullmatch(r'asset_[a-f0-9]{16}\.(png|svg|webp)',p)):return self.send(404,{'error':'Niet gevonden'})
             f=WEB/p
             if not f.is_file():return self.send(404,{'error':'Niet gevonden'})
             # Only content-addressed image assets may be cached; live values and code never are.
