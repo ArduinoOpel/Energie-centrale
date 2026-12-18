@@ -1,3 +1,4 @@
+import {mountQuickbar} from './central-bar.js?v=1';
 import {confirmedMode,manualSelection,sliderCommand} from './overview_power.js';
 import * as draw from './drawing.js';
 import {patchMarkup,suspendAnimations} from './patch.js';
@@ -451,6 +452,7 @@ function switchPage(value){
  render()
 }
 window.addEventListener('energy-nav',e=>switchPage(e.detail));
+mountQuickbar($('quickbar'),{current:'energiecentrale',onNavigate:()=>switchPage('energiecentrale'),onError:notice});
 document.addEventListener('pointerdown',e=>{if(e.composedPath().some(x=>x?.classList?.contains('scroll')))activePointers.add(e.pointerId)},{capture:true,passive:true});
 for(const event of ['pointerup','pointercancel'])document.addEventListener(event,e=>{if(activePointers.delete(e.pointerId))resumeAt=Date.now()+180},{capture:true,passive:true});
 window.addEventListener('blur',()=>activePointers.clear());
