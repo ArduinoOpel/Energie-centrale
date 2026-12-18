@@ -2,6 +2,7 @@
 import datetime as dt
 import signal
 from engine.runtime import Controller
+from engine.phase_history import PhaseHistory
 import json, logging, mimetypes, os, pathlib, re, threading, time
 import urllib.parse, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -15,6 +16,7 @@ LOCK=threading.RLock()
 CACHE={'states':{},'online':False,'updated':0,'last_attempt':0}
 FORECAST={}
 CONTROLLER=None
+PHASE_HISTORY=None
 def allowed(eid):
     return isinstance(eid,str) and bool(re.fullmatch(r'[a-z][a-z0-9_]*\.[a-z0-9_]+',eid)) and (eid in IDS or eid.startswith(PREFIXES))
 def ha(path,data=None,timeout=10):
@@ -31,7 +33,7 @@ def states():
                 CACHE['online']=True;CACHE['updated']=time.time()
             except Exception:
                 CACHE['online']=False
-        return {'states':{**CACHE['states'],**(CONTROLLER.snapshot() if CONTROLLER else {})},'online':CACHE['online'],'updated':CACHE['updated']}
+        return {'states':{**CACHE['states'],**(CONTROLLER.snapshot() if CONTROLLER else {}),**(PHASE_HISTORY.snapshot() if PHASE_HISTORY else {})},'online':CACHE['online'],'updated':CACHE['updated']}
 def forecast(eid,kind):
     if not allowed(eid) or not eid.startswith('weather.') or kind not in ('daily','hourly'):raise ValueError('Ongeldige weersaanvraag')
     key=(eid,kind)
@@ -94,6 +96,9 @@ class Handler(BaseHTTPRequestHandler):
             if p=='api/states':return self.send(200,states())
             if p=='api/forecast':return self.send(200,forecast(q.get('entity',[''])[0],q.get('type',['daily'])[0]))
             if p=='api/history':return self.send(200,history(q.get('route',[''])[0]))
+            if p=='api/phase_history':
+                if PHASE_HISTORY is None:return self.send(503,{'error':'Fasehistorie nog niet beschikbaar'})
+                return self.send(200,PHASE_HISTORY.history(q.get('phase',[''])[0],q.get('period',['24h'])[0]))
             p=p or 'index.html'
             if not (p in ('index.html','app.js','overview_power.js','drawing.js','patch.js','style.css','config.json','overview.css','battery.css','batteryDetails.css','technical.css','technicalHeader.css','central-bar.js','central-bar.css') or re.fullmatch(r'asset_[a-f0-9]{16}\.(png|svg|webp)',p)):return self.send(404,{'error':'Niet gevonden'})
             f=WEB/p
@@ -115,10 +120,15 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as e:LOG.warning('HA-bediening mislukt: %s',type(e).__name__);self.send(502,{'error':'Bediening niet bevestigd'})
 if __name__=='__main__':
     logging.basicConfig(level=logging.INFO,format='%(asctime)s %(levelname)s %(message)s')
-    LOG.info('Energiecentrale 2.0.6 - Ingress op 8099')
+    LOG.info('Energiecentrale 2.0.17 - Ingress op 8099')
     CONTROLLER=Controller(ha)
+    try:PHASE_HISTORY=PhaseHistory(CONTROLLER,ha)
+    except Exception:LOG.exception('Fasehistorie kon niet starten')
     def shutdown(*_):
         CONTROLLER.stop()
+        if PHASE_HISTORY:
+            try:PHASE_HISTORY.close()
+            except Exception:LOG.exception('Fasehistorie kon niet worden opgeslagen')
         raise SystemExit(0)
     signal.signal(signal.SIGTERM,shutdown)
     signal.signal(signal.SIGINT,shutdown)
